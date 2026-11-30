@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <!-- ═══ 9 МОДУЛЕЙ ═══ -->
@@ -14445,6 +14446,8 @@ html, body {
 .auth-error-icon { font-size: 48px; margin-bottom: 16px; }
 .auth-error-title { font-size: 18px; font-weight: 700; color: var(--text); }
 .auth-error-sub   { font-size: 13px; color: var(--text2); margin-top: 8px; line-height: 1.5; }
+#tg-login { margin-top: 24px; min-height: 48px; }
+.auth-link { margin-top: 20px; font-size: 13px; color: var(--indigo); background: none; border: 0; cursor: pointer; padding: 12px; }
 
 /* ══════════════════════════════════════════════════
    PRINT MEDIA
@@ -14493,11 +14496,13 @@ html, body {
 <!-- ═══════════════════ AUTH ERROR ═══════════════════ -->
 <div id="auth-error">
   <div class="auth-error-icon">🔒</div>
-  <div class="auth-error-title">Нет доступа</div>
+  <div class="auth-error-title" id="auth-error-title">Нет доступа</div>
   <div class="auth-error-sub" id="auth-error-msg">
     Вы не найдены в системе.<br>
     Обратитесь к администратору организации.
   </div>
+  <div id="tg-login"></div>
+  <button class="auth-link" id="auth-logout" style="display:none" onclick="gdpLogout()">Войти под другим аккаунтом</button>
 </div>
 
 <!-- ═══════════════════ ГЛАВНЫЙ ЭКРАН ═══════════════════ -->
@@ -14794,37 +14799,30 @@ async function initApp() {
     tg.setHeaderColor('#4F46E5');
   }
 
-  const telegramId = tg?.initDataUnsafe?.user?.id?.toString()
-    || tg?.initDataUnsafe?.user?.username
-    || null;
-
-  // В dev-режиме можем использовать URL-параметры
-  const urlParams = new URLSearchParams(window.location.search);
-  const devTelegramId = urlParams.get('tg_id') || telegramId;
-
-  if (!devTelegramId && !urlParams.has('dev')) {
-    showAuthError('Запустите приложение через Telegram.');
-    return;
-  }
-
   try {
-    // Получаем сотрудника по telegram_id
-    let staffQuery = window.sb
-      .from('staff')
-      .select('*, organization:org_id(id, name, full_name)')
-      .eq('is_active', true);
-
-    if (devTelegramId) {
-      staffQuery = staffQuery.eq('telegram_id', devTelegramId);
-    } else if (urlParams.has('dev')) {
-      // Dev-режим: берём первого активного сотрудника
-      staffQuery = staffQuery.limit(1);
+    // 1. Внутри Telegram — входим по подписанным данным Mini App
+    if (tg?.initData) {
+      const r = await gdpAuth({ initData: tg.initData });
+      if (!r.ok) return;
     }
 
-    const { data: staff, error } = await staffQuery.single();
+    // 2. В браузере — используем сохранённую сессию или показываем кнопку входа
+    const { data: { session } } = await window.sb.auth.getSession();
+    if (!session) {
+      showTelegramLogin();
+      return;
+    }
+
+    const myTgId = session.user?.app_metadata?.telegram_id;
+    const { data: staff, error } = await window.sb
+      .from('staff')
+      .select('*, organization:org_id(id, name, full_name)')
+      .eq('is_active', true)
+      .eq('telegram_id', myTgId)
+      .maybeSingle();
 
     if (error || !staff) {
-      showAuthError('Вы не найдены в системе 1А-ФАРМ.<br>Обратитесь к администратору.');
+      showAuthError('Вы не найдены в системе 1А-ФАРМ.<br>Обратитесь к администратору.', true);
       return;
     }
 
@@ -14978,8 +14976,66 @@ function roleLabel(role) {
   }[role] || role;
 }
 
-function showAuthError(msg) {
+/* ════════════════════════════════════════════════════
+   ВХОД ЧЕРЕЗ TELEGRAM (Mini App и браузер)
+════════════════════════════════════════════════════ */
+const TG_BOT_USERNAME = 'gdponeapharmbot';
+
+async function gdpAuth(payload) {
+  try {
+    const res = await fetch(SUPABASE_URL + '/functions/v1/telegram-auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (data.error === 'not_staff') {
+        showAuthError('Ваш Telegram (ID ' + esc(data.telegram_id) + ') не добавлен в список сотрудников.<br>Обратитесь к администратору.', !window.Telegram?.WebApp?.initData);
+      } else {
+        showAuthError('Не удалось войти. Попробуйте ещё раз.<br><small>' + esc(data.error || res.status) + '</small>', true);
+      }
+      return { ok: false };
+    }
+    await window.sb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
+    return { ok: true };
+  } catch (err) {
+    showAuthError('Нет связи с сервером. Проверьте интернет.', true);
+    return { ok: false };
+  }
+}
+
+// Кнопка Telegram Login Widget вызывает эту функцию после подтверждения
+window.onTelegramAuth = async (user) => {
+  document.getElementById('auth-error-msg').innerHTML = 'Входим…';
+  const r = await gdpAuth({ widget: user });
+  if (r.ok) location.reload();
+};
+
+function showTelegramLogin() {
+  document.getElementById('auth-error-title').textContent = 'Вход в GDP';
+  showAuthError('Войдите через свой Telegram.<br>Доступ есть только у сотрудников 1А-ФАРМ.');
+  const box = document.getElementById('tg-login');
+  box.innerHTML = '';
+  const s = document.createElement('script');
+  s.async = true;
+  s.src = 'https://telegram.org/js/telegram-widget.js?22';
+  s.setAttribute('data-telegram-login', TG_BOT_USERNAME);
+  s.setAttribute('data-size', 'large');
+  s.setAttribute('data-radius', '12');
+  s.setAttribute('data-onauth', 'onTelegramAuth(user)');
+  s.setAttribute('data-request-access', 'write');
+  box.appendChild(s);
+}
+
+window.gdpLogout = async () => {
+  await window.sb?.auth.signOut();
+  location.reload();
+};
+
+function showAuthError(msg, allowLogout) {
   document.getElementById('auth-error-msg').innerHTML = msg;
+  document.getElementById('auth-logout').style.display = allowLogout ? '' : 'none';
   document.getElementById('auth-error').classList.add('show');
   const splash = document.getElementById('splash');
   setTimeout(() => { splash.classList.add('hidden'); setTimeout(() => splash.remove(), 350); }, 400);
