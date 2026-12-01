@@ -4,12 +4,14 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#4F46E5">
+<meta name="theme-color" content="#2F55E4">
 <title>GDP · 1А-ФАРМ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -3751,7 +3753,7 @@ function loadingHtml(text = 'Загрузка…') {
 /** Показать ошибку внутри контейнера */
 function showError(containerId, msg) {
   const el = document.getElementById(containerId);
-  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#EF4444;font-size:13px">
+  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#D93A3F;font-size:13px">
     ⚠ ${esc(msg)}</div>`;
 }
 
@@ -3909,11 +3911,11 @@ async function initTransportHub() {
     if (statsEl) {
       statsEl.innerHTML = `
         <div class="tk-stat-row">
-          ${tkStatChip('Всего рейсов', totalTrips, '#4F46E5', 'EEF2FF', iconTruck())}
-          ${tkStatChip('За месяц',     thisMonth,  '#06B6D4', 'ECFEFF', iconCalendar())}
-          ${tkStatChip('Отклонений',   deviations, deviations > 0 ? '#EF4444' : '#10B981',
+          ${tkStatChip('Всего рейсов', totalTrips, '#2F55E4', 'EEF2FF', iconTruck())}
+          ${tkStatChip('За месяц',     thisMonth,  '#5585F1', 'ECFEFF', iconCalendar())}
+          ${tkStatChip('Отклонений',   deviations, deviations > 0 ? '#D93A3F' : '#16A34A',
                         deviations > 0 ? 'FEE2E2' : 'D1FAE5', iconAlert())}
-          ${tkStatChip('ТС в парке',   vehicles.length, '#7C3AED', 'EDE9FE', iconCar())}
+          ${tkStatChip('ТС в парке',   vehicles.length, '#0F2698', 'EDE9FE', iconCar())}
         </div>`;
     }
 
@@ -3964,7 +3966,7 @@ function renderVehicleCards() {
     const vLogs = TK.logs.filter(l => l.vehicle_id === v.id);
     const lastLog = vLogs[0];
     const hasDeviation = vLogs.some(l => l.deviation && l.status === 'open');
-    const statusColor = hasDeviation ? '#EF4444' : '#10B981';
+    const statusColor = hasDeviation ? '#D93A3F' : '#16A34A';
     const statusBg    = hasDeviation ? '#FEE2E2' : '#D1FAE5';
     const statusText  = hasDeviation ? '⚠ Есть отклонения' : '✓ Норма';
 
@@ -4062,12 +4064,12 @@ async function openVehicleCard(vehicleId) {
       headerEl.innerHTML = `
         <div style="display:flex;align-items:center;gap:14px;padding:0 16px 16px">
           <div style="width:52px;height:52px;border-radius:14px;
-            background:linear-gradient(135deg,#4F46E5,#7C3AED);
+            background:linear-gradient(135deg,#2F55E4,#0F2698);
             display:flex;align-items:center;justify-content:center;color:#fff">
             ${iconTruckLg()}
           </div>
           <div style="flex:1">
-            <div style="font-size:18px;font-weight:800;color:#1E1B4B">${esc(v.model)}</div>
+            <div style="font-size:18px;font-weight:800;color:#0B1030">${esc(v.model)}</div>
             <div style="font-size:13px;color:#94A3B8;margin-top:2px">${esc(v.reg_number)} · ${esc(v.year || '')}</div>
             ${devOpen > 0
               ? `<span class="badge badge-red" style="margin-top:5px">⚠ ${devOpen} откл.</span>`
@@ -4090,7 +4092,7 @@ async function openVehicleCard(vehicleId) {
           <div class="info-row"><span class="info-key">Грузоподъёмность</span>
             <span class="info-val">${esc(v.capacity_kg ? v.capacity_kg + ' кг' : '—')}</span></div>
           <div class="info-row"><span class="info-key">Режим хранения</span>
-            <span class="info-val" style="color:#4F46E5;font-weight:700">${esc(v.temp_regime || '+2/+8°C')}</span></div>
+            <span class="info-val" style="color:#2F55E4;font-weight:700">${esc(v.temp_regime || '+2/+8°C')}</span></div>
           <div class="info-row"><span class="info-key">Оборудование</span>
             <span class="info-val">${esc(v.cooling_equipment || '—')}</span></div>
         </div>
@@ -4171,7 +4173,7 @@ function renderTlogMiniList(logs, vehicleId) {
               <div class="act-meta">${fmtDate(l.trip_date)} · ${esc(l.cargo_regime || l.cargo_type || '—')}</div>
             </div>
             <div style="text-align:right">
-              <div style="font-size:14px;font-weight:700;color:${hasDeviation ? '#EF4444' : '#10B981'}">
+              <div style="font-size:14px;font-weight:700;color:${hasDeviation ? '#D93A3F' : '#16A34A'}">
                 ${l.max_temp != null ? l.max_temp + '°' : '—'}
               </div>
               <div style="font-size:10px;color:#94A3B8">max</div>
@@ -4244,11 +4246,11 @@ function renderTlogList(logs) {
           </div>
           <div style="text-align:right">
             <div style="font-size:13px;font-weight:700">
-              <span style="color:${l.departure_temp != null ? '#1E1B4B' : '#94A3B8'}">
+              <span style="color:${l.departure_temp != null ? '#0B1030' : '#94A3B8'}">
                 ${l.departure_temp != null ? l.departure_temp + '°' : '—'}
               </span>
               <span style="color:#94A3B8;font-weight:400"> → </span>
-              <span style="color:${l.arrival_temp != null ? '#1E1B4B' : '#94A3B8'}">
+              <span style="color:${l.arrival_temp != null ? '#0B1030' : '#94A3B8'}">
                 ${l.arrival_temp != null ? l.arrival_temp + '°' : '—'}
               </span>
             </div>
@@ -4299,7 +4301,7 @@ function renderTlogDetail(l) {
     const bad = isOutOfRange(val, limitArr[0], limitArr[1]);
     return `<div class="info-row">
       <span class="info-key">${label}</span>
-      <span class="info-val" style="color:${bad ? '#EF4444' : '#1E1B4B'};font-weight:${bad ? '700' : '600'}">
+      <span class="info-val" style="color:${bad ? '#D93A3F' : '#0B1030'};font-weight:${bad ? '700' : '600'}">
         ${val != null ? val + '°C' : '—'}${bad ? ' ⚠' : ''}
       </span>
     </div>`;
@@ -4336,7 +4338,7 @@ function renderTlogDetail(l) {
       </div>
       <div class="info-row">
         <span class="info-key">Режим</span>
-        <span class="info-val" style="color:#4F46E5;font-weight:700">${esc(l.cargo_regime || '—')}</span>
+        <span class="info-val" style="color:#2F55E4;font-weight:700">${esc(l.cargo_regime || '—')}</span>
       </div>
       <div class="info-row">
         <span class="info-key">Груз</span>
@@ -4379,9 +4381,9 @@ function renderTlogDetail(l) {
           <span class="info-key">Причина</span>
           <span class="info-val">${esc(l.deviation_reason || '—')}</span>
         </div>
-        <div style="padding:12px 16px;border-bottom:1px solid #E0D9FF">
+        <div style="padding:12px 16px;border-bottom:1px solid #D5DEFA">
           <div style="font-size:11px;color:#94A3B8;margin-bottom:4px">Корректирующие действия</div>
-          <div style="font-size:13px;color:#1E1B4B">${esc(l.corrective_action || '—')}</div>
+          <div style="font-size:13px;color:#0B1030">${esc(l.corrective_action || '—')}</div>
         </div>
         <div class="info-row">
           <span class="info-key">Статус</span>
@@ -4396,7 +4398,7 @@ function renderTlogDetail(l) {
     ${l.notes ? `
       <div class="info-block" style="margin:0 16px 12px">
         <div class="info-block-title">Примечание</div>
-        <div style="padding:12px 16px;font-size:13px;color:#1E1B4B">${esc(l.notes)}</div>
+        <div style="padding:12px 16px;font-size:13px;color:#0B1030">${esc(l.notes)}</div>
       </div>` : ''}`;
 }
 
@@ -4500,8 +4502,8 @@ function renderTlogForm(log, vehicles, staff) {
         <div class="form-section-title">Показания температуры</div>
 
         <div id="tk-limit-hint" style="margin-bottom:12px;padding:10px 13px;
-          border-radius:11px;background:#EEF2FF;border:1px solid #C7D2FE;
-          font-size:12px;color:#4F46E5;font-weight:600">
+          border-radius:11px;background:#E8EEFF;border:1px solid #D5DEFA;
+          font-size:12px;color:#2F55E4;font-weight:600">
           Допуск: +2°C … +8°C
         </div>
 
@@ -4545,9 +4547,9 @@ function renderTlogForm(log, vehicles, staff) {
           border-radius:13px;margin-bottom:14px" id="tk-deviation-block"
           style="display:none">
           <input type="checkbox" id="f-deviation" ${deviationChecked}
-            style="width:18px;height:18px;accent-color:#EF4444"
+            style="width:18px;height:18px;accent-color:#D93A3F"
             onchange="tkToggleDeviation()">
-          <label for="f-deviation" style="font-size:13px;font-weight:600;color:#991B1B;cursor:pointer">
+          <label for="f-deviation" style="font-size:13px;font-weight:600;color:#B32D31;cursor:pointer">
             Зафиксировать отклонение температурного режима
           </label>
         </div>
@@ -4556,7 +4558,7 @@ function renderTlogForm(log, vehicles, staff) {
       <!-- Секция отклонения (скрыта до постановки флага) -->
       <div id="tk-deviation-section" style="${v.deviation ? '' : 'display:none'}">
         <div class="form-section">
-          <div class="form-section-title" style="color:#EF4444">Описание отклонения</div>
+          <div class="form-section-title" style="color:#D93A3F">Описание отклонения</div>
 
           <div class="form-group">
             <label class="form-label">Причина отклонения *</label>
@@ -4771,7 +4773,7 @@ function renderTlogPrintHtml(l) {
   const tempCell = (val, limitArr) => {
     if (val == null) return '—';
     const bad = isOutOfRange(val, limitArr[0], limitArr[1]);
-    return `<span style="font-weight:700;color:${bad ? '#D97706' : '#065F46'}">${val}°C${bad ? ' ⚠' : ''}</span>`;
+    return `<span style="font-weight:700;color:${bad ? '#D97706' : '#14703A'}">${val}°C${bad ? ' ⚠' : ''}</span>`;
   };
 
   return `
@@ -4811,7 +4813,7 @@ function renderTlogPrintHtml(l) {
             <tr><td>Маршрут</td><td>${esc(l.route_from)} → ${esc(l.route_to)}</td><td>—</td></tr>
             <tr>
               <td>Режим хранения</td>
-              <td style="font-weight:700;color:#4F46E5">${esc(l.cargo_regime || '—')}</td>
+              <td style="font-weight:700;color:#2F55E4">${esc(l.cargo_regime || '—')}</td>
               <td>${limits.min[0] !== -Infinity ? `+${limits.min[0]}…+${limits.min[1]}°C` : '—'}</td>
             </tr>
             <tr><td>Вид груза</td><td>${esc(l.cargo_type || '—')}</td><td>—</td></tr>
@@ -4847,8 +4849,8 @@ function renderTlogPrintHtml(l) {
               <td colspan="2">${esc(l.corrective_action || '—')}</td>
             </tr>` : `
             <tr style="background:#F0FDF4">
-              <td style="color:#065F46;font-weight:700">Отклонение</td>
-              <td style="font-weight:700;color:#10B981">НЕТ</td>
+              <td style="color:#14703A;font-weight:700">Отклонение</td>
+              <td style="font-weight:700;color:#16A34A">НЕТ</td>
               <td>—</td>
             </tr>`}
             ${l.notes ? `
@@ -5475,7 +5477,7 @@ function loadingHtml(text = 'Загрузка…') {
 
 function showError(containerId, msg) {
   const el = document.getElementById(containerId);
-  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#EF4444;font-size:13px">
+  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#D93A3F;font-size:13px">
     ⚠ ${esc(msg)}</div>`;
 }
 
@@ -5571,11 +5573,11 @@ async function initContractorsHub() {
     if (statsEl) {
       statsEl.innerHTML = `
         <div class="tk-stat-row">
-          ${cnStatChip('Поставщики',  suppliers.length,   '#4F46E5', 'EEF2FF', iconSupplier())}
-          ${cnStatChip('Заказчики',   customers.length,   '#06B6D4', 'ECFEFF', iconCustomer())}
-          ${cnStatChip('Аутсорсеры',  outsourcers.length, '#7C3AED', 'EDE9FE', iconOutsourcer())}
+          ${cnStatChip('Поставщики',  suppliers.length,   '#2F55E4', 'EEF2FF', iconSupplier())}
+          ${cnStatChip('Заказчики',   customers.length,   '#5585F1', 'ECFEFF', iconCustomer())}
+          ${cnStatChip('Аутсорсеры',  outsourcers.length, '#0F2698', 'EDE9FE', iconOutsourcer())}
           ${cnStatChip('Истекают',    expiringSoon.length,
-            expiringSoon.length > 0 ? '#EF4444' : '#10B981',
+            expiringSoon.length > 0 ? '#D93A3F' : '#16A34A',
             expiringSoon.length > 0 ? 'FEE2E2' : 'D1FAE5', iconClock())}
         </div>`;
     }
@@ -5738,10 +5740,10 @@ function cnRowHtml(c) {
 
 function cnStatusInfo(status) {
   return {
-    approved:    { label: 'Одобрен',     icon: '✓', color: '#065F46', bg: '#D1FAE5' },
+    approved:    { label: 'Одобрен',     icon: '✓', color: '#14703A', bg: '#D1FAE5' },
     conditional: { label: 'Условно',     icon: '⚡', color: '#92400E', bg: '#FEF3C7' },
-    suspended:   { label: 'Приостановлен', icon: '⏸', color: '#7C3AED', bg: '#EDE9FE' },
-    rejected:    { label: 'Отклонён',    icon: '✗', color: '#991B1B', bg: '#FEE2E2' },
+    suspended:   { label: 'Приостановлен', icon: '⏸', color: '#0F2698', bg: '#E8EEFF' },
+    rejected:    { label: 'Отклонён',    icon: '✗', color: '#B32D31', bg: '#FEE2E2' },
   }[status] || { label: status || '—', icon: '', color: '#64748B', bg: '#F1F5F9' };
 }
 
@@ -5750,7 +5752,7 @@ function cnTypeLabel(type) {
 }
 
 function cnTypeColor(type) {
-  return { supplier: '#4F46E5', customer: '#06B6D4', outsourcer: '#7C3AED' }[type] || '#64748B';
+  return { supplier: '#2F55E4', customer: '#5585F1', outsourcer: '#0F2698' }[type] || '#64748B';
 }
 
 /* ─────────────────────────── ПОИСК ─────────────────────────── */
@@ -5807,9 +5809,9 @@ function renderContractorCard(c) {
   const docExpBadge = (date) => {
     if (!date) return '<span style="color:#94A3B8">—</span>';
     const days = Math.ceil((new Date(date) - new Date()) / 86400000);
-    if (days < 0)  return `<span style="color:#EF4444;font-weight:700">${fmtDate(date)} (истекло)</span>`;
+    if (days < 0)  return `<span style="color:#D93A3F;font-weight:700">${fmtDate(date)} (истекло)</span>`;
     if (days <= 30) return `<span style="color:#D97706;font-weight:700">${fmtDate(date)} (${days} дн.)</span>`;
-    return `<span style="color:#065F46">${fmtDate(date)}</span>`;
+    return `<span style="color:#14703A">${fmtDate(date)}</span>`;
   };
 
   bodyEl.innerHTML = `
@@ -5823,7 +5825,7 @@ function renderContractorCard(c) {
             c.type === 'customer' ? iconCustomerLg() : iconOutsourcerLg()}
         </div>
         <div style="flex:1;min-width:0">
-          <div style="font-size:17px;font-weight:800;color:#1E1B4B;
+          <div style="font-size:17px;font-weight:800;color:#0B1030;
             overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
             ${esc(c.name)}
           </div>
@@ -5872,11 +5874,11 @@ function renderContractorCard(c) {
         <span class="info-val">${esc(c.contact_person || '—')}</span></div>
       <div class="info-row"><span class="info-key">Телефон</span>
         <span class="info-val">${c.contact_phone
-          ? `<a href="tel:${esc(c.contact_phone)}" style="color:#4F46E5">${esc(c.contact_phone)}</a>`
+          ? `<a href="tel:${esc(c.contact_phone)}" style="color:#2F55E4">${esc(c.contact_phone)}</a>`
           : '—'}</span></div>
       <div class="info-row"><span class="info-key">Email</span>
         <span class="info-val">${c.contact_email
-          ? `<a href="mailto:${esc(c.contact_email)}" style="color:#4F46E5">${esc(c.contact_email)}</a>`
+          ? `<a href="mailto:${esc(c.contact_email)}" style="color:#2F55E4">${esc(c.contact_email)}</a>`
           : '—'}</span></div>
     </div>
 
@@ -5903,7 +5905,7 @@ function renderContractorCard(c) {
     ${c.notes ? `
       <div class="info-block" style="margin:0 16px 12px">
         <div class="info-block-title">Примечание</div>
-        <div style="padding:12px 16px;font-size:13px;color:#1E1B4B">${esc(c.notes)}</div>
+        <div style="padding:12px 16px;font-size:13px;color:#0B1030">${esc(c.notes)}</div>
       </div>` : ''}`;
 }
 
@@ -5916,7 +5918,7 @@ function renderEvalHistory(evals, contractorId, type) {
       <div class="info-block" style="margin:0 16px 12px">
         <div class="info-block-title">Протоколы оценки (${formCode})</div>
         <div style="padding:14px 16px;text-align:center;color:#94A3B8;font-size:13px">
-          Оценок нет — <span style="color:#4F46E5;cursor:pointer"
+          Оценок нет — <span style="color:#2F55E4;cursor:pointer"
             onclick="openEvalForm(${contractorId})">создать</span>
         </div>
       </div>`;
@@ -5926,7 +5928,7 @@ function renderEvalHistory(evals, contractorId, type) {
     <div class="info-block" style="margin:0 16px 12px">
       <div class="info-block-title" style="display:flex;justify-content:space-between">
         <span>Протоколы оценки (${formCode})</span>
-        <span style="color:#4F46E5;font-size:12px;cursor:pointer;font-weight:400"
+        <span style="color:#2F55E4;font-size:12px;cursor:pointer;font-weight:400"
           onclick="openEvalForm(${contractorId})">+ Новая</span>
       </div>
       ${evals.slice(0, 5).map(e => {
@@ -5953,7 +5955,7 @@ function renderCheckHistory(checks, contractorId) {
       <div class="info-block" style="margin:0 16px 12px">
         <div class="info-block-title">Программа проверок (Ф-АС-01/2)</div>
         <div style="padding:14px 16px;text-align:center;color:#94A3B8;font-size:13px">
-          Проверок нет — <span style="color:#7C3AED;cursor:pointer"
+          Проверок нет — <span style="color:#0F2698;cursor:pointer"
             onclick="openCheckForm(${contractorId})">создать</span>
         </div>
       </div>`;
@@ -5963,7 +5965,7 @@ function renderCheckHistory(checks, contractorId) {
     <div class="info-block" style="margin:0 16px 12px">
       <div class="info-block-title" style="display:flex;justify-content:space-between">
         <span>Программа проверок (Ф-АС-01/2)</span>
-        <span style="color:#7C3AED;font-size:12px;cursor:pointer;font-weight:400"
+        <span style="color:#0F2698;font-size:12px;cursor:pointer;font-weight:400"
           onclick="openCheckForm(${contractorId})">+ Новая</span>
       </div>
       ${checks.slice(0, 3).map(ch => {
@@ -5975,7 +5977,7 @@ function renderCheckHistory(checks, contractorId) {
               ${esc(ch.check_type || '—')}
               <span class="badge" style="margin-left:5px;
                 background:${ok ? '#D1FAE5' : '#FEE2E2'};
-                color:${ok ? '#065F46' : '#991B1B'};font-size:10px">
+                color:${ok ? '#14703A' : '#B32D31'};font-size:10px">
                 ${ok ? '✓ OK' : '✗ Нарушения'}
               </span>
             </span>
@@ -5986,9 +5988,9 @@ function renderCheckHistory(checks, contractorId) {
 
 function evalResultInfo(result) {
   return {
-    passed:      { label: 'Пройдена',  color: '#065F46', bg: '#D1FAE5', dotClass: 'dot-green' },
+    passed:      { label: 'Пройдена',  color: '#14703A', bg: '#D1FAE5', dotClass: 'dot-green' },
     conditional: { label: 'Условно',   color: '#92400E', bg: '#FEF3C7', dotClass: 'dot-amber' },
-    failed:      { label: 'Не пройдена', color: '#991B1B', bg: '#FEE2E2', dotClass: 'dot-red' },
+    failed:      { label: 'Не пройдена', color: '#B32D31', bg: '#FEE2E2', dotClass: 'dot-red' },
   }[result] || { label: result || '—', color: '#64748B', bg: '#F1F5F9', dotClass: 'dot-gray' };
 }
 
@@ -6303,10 +6305,10 @@ function renderEvalForm(c, staff, formCode) {
 
         <!-- Итоговый балл — вычисляется автоматически -->
         <div style="display:flex;align-items:center;justify-content:space-between;
-          padding:14px 15px;background:#EEF2FF;border:1.5px solid #C7D2FE;
+          padding:14px 15px;background:#E8EEFF;border:1.5px solid #D5DEFA;
           border-radius:13px;margin-bottom:14px">
-          <div style="font-size:13px;color:#4F46E5;font-weight:600">Итоговый балл</div>
-          <div id="ev-score-display" style="font-size:24px;font-weight:800;color:#4F46E5">—</div>
+          <div style="font-size:13px;color:#2F55E4;font-weight:600">Итоговый балл</div>
+          <div id="ev-score-display" style="font-size:24px;font-weight:800;color:#2F55E4">—</div>
         </div>
 
         <div class="form-group">
@@ -6353,11 +6355,11 @@ function evalCriterion(id, label) {
     <div class="form-group">
       <div style="display:flex;justify-content:space-between;margin-bottom:6px">
         <label class="form-label" style="margin:0">${label}</label>
-        <span id="${id}-val" style="font-size:14px;font-weight:700;color:#4F46E5;min-width:28px;text-align:right">5</span>
+        <span id="${id}-val" style="font-size:14px;font-weight:700;color:#2F55E4;min-width:28px;text-align:right">5</span>
       </div>
       <input type="range" id="${id}" min="0" max="10" step="1" value="5"
         oninput="document.getElementById('${id}-val').textContent=this.value;updateEvalScore()"
-        style="width:100%;accent-color:#4F46E5;cursor:pointer;height:6px">
+        style="width:100%;accent-color:#2F55E4;cursor:pointer;height:6px">
       <div style="display:flex;justify-content:space-between;font-size:10px;color:#94A3B8;margin-top:3px">
         <span>0 — Неудовл.</span><span>5</span><span>10 — Отлично</span>
       </div>
@@ -6482,11 +6484,11 @@ function renderEvalDetail(e) {
     <div class="info-row">
       <span class="info-key">${label}</span>
       <span class="info-val">
-        <span style="font-weight:700;color:${val >= 7 ? '#065F46' : val >= 5 ? '#92400E' : '#991B1B'}">${val}/10</span>
+        <span style="font-weight:700;color:${val >= 7 ? '#14703A' : val >= 5 ? '#92400E' : '#B32D31'}">${val}/10</span>
         <div style="display:inline-block;width:60px;height:6px;border-radius:3px;
-          background:#E0D9FF;vertical-align:middle;margin-left:8px;overflow:hidden">
+          background:#D5DEFA;vertical-align:middle;margin-left:8px;overflow:hidden">
           <div style="width:${val * 10}%;height:100%;background:${
-            val >= 7 ? '#10B981' : val >= 5 ? '#F59E0B' : '#EF4444'
+            val >= 7 ? '#16A34A' : val >= 5 ? '#F59E0B' : '#D93A3F'
           };border-radius:3px"></div>
         </div>
       </span>
@@ -6533,7 +6535,7 @@ function renderEvalDetail(e) {
     ${e.notes ? `
       <div class="info-block" style="margin:0 16px 12px">
         <div class="info-block-title">Примечания</div>
-        <div style="padding:12px 16px;font-size:13px;color:#1E1B4B">${esc(e.notes)}</div>
+        <div style="padding:12px 16px;font-size:13px;color:#0B1030">${esc(e.notes)}</div>
       </div>` : ''}`;
 }
 
@@ -6565,7 +6567,7 @@ function renderEvalPrintHtml(e, c) {
     <tr>
       <td>${label}</td>
       <td style="text-align:center;font-weight:700;
-        color:${val >= 7 ? '#065F46' : val >= 5 ? '#92400E' : '#991B1B'}">
+        color:${val >= 7 ? '#14703A' : val >= 5 ? '#92400E' : '#B32D31'}">
         ${val ?? '—'}/10
       </td>
     </tr>`;
@@ -6574,7 +6576,7 @@ function renderEvalPrintHtml(e, c) {
     <div class="print-wrap">
       <div class="print-sheet">
         <div class="print-top">
-          <div class="print-logo-box" style="background:linear-gradient(135deg,#4F46E5,#7C3AED)">
+          <div class="print-logo-box" style="background:linear-gradient(135deg,#2F55E4,#0F2698)">
             ${iconSupplierLg()}
           </div>
           <div>
@@ -6610,9 +6612,9 @@ function renderEvalPrintHtml(e, c) {
             ${crit('Документальное сопровождение',     e.criteria_docs)}
             ${crit('Соответствие GDP / нормативным',   e.criteria_compliance)}
             ${crit('Ценовая политика',                 e.criteria_price)}
-            <tr style="background:#EEF2FF">
+            <tr style="background:#E8EEFF">
               <td style="font-weight:700">ИТОГОВЫЙ БАЛЛ</td>
-              <td style="text-align:center;font-weight:800;font-size:16px;color:#4F46E5">
+              <td style="text-align:center;font-weight:800;font-size:16px;color:#2F55E4">
                 ${e.score ?? '—'}
               </td>
             </tr>
@@ -6674,7 +6676,7 @@ async function openCheckForm(contractorId) {
           <div class="form-section">
             <div class="form-section-title">Проверка аутсорсера · Ф-АС-01/2</div>
             <div style="margin-bottom:14px;padding:10px 13px;border-radius:11px;
-              background:#EDE9FE;font-size:12px;color:#7C3AED;font-weight:600">
+              background:#E8EEFF;font-size:12px;color:#0F2698;font-weight:600">
               ${esc(c.name)}
             </div>
 
@@ -6909,17 +6911,17 @@ function getContractorsScreensHtml() {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px">
       <button class="btn-secondary" onclick="openContractorList('supplier')"
         style="font-size:13px;padding:12px 10px;border-radius:12px;text-align:left">
-        <div style="font-weight:700;color:#4F46E5;margin-bottom:3px">Поставщики</div>
+        <div style="font-weight:700;color:#2F55E4;margin-bottom:3px">Поставщики</div>
         <div style="font-size:11px;color:#94A3B8">Ф-ОК-04</div>
       </button>
       <button class="btn-secondary" onclick="openContractorList('customer')"
         style="font-size:13px;padding:12px 10px;border-radius:12px;text-align:left">
-        <div style="font-weight:700;color:#06B6D4;margin-bottom:3px">Заказчики</div>
+        <div style="font-weight:700;color:#5585F1;margin-bottom:3px">Заказчики</div>
         <div style="font-size:11px;color:#94A3B8">Ф-ОК-03</div>
       </button>
       <button class="btn-secondary" onclick="openContractorList('outsourcer')"
         style="font-size:13px;padding:12px 10px;border-radius:12px;text-align:left">
-        <div style="font-weight:700;color:#7C3AED;margin-bottom:3px">Аутсорсеры</div>
+        <div style="font-weight:700;color:#0F2698;margin-bottom:3px">Аутсорсеры</div>
         <div style="font-size:11px;color:#94A3B8">Ф-АС-01</div>
       </button>
       <button class="btn-primary" onclick="openContractorList('all')"
@@ -6972,8 +6974,8 @@ function getContractorsScreensHtml() {
       <input type="text" id="cn-search" placeholder="Поиск по названию или ИНН…"
         oninput="cnSearch(this.value)"
         style="width:100%;box-sizing:border-box;padding:11px 12px 11px 36px;
-          border:1.5px solid #E0D9FF;border-radius:12px;font-size:13px;
-          font-family:inherit;color:#1E1B4B;outline:none;background:#fff">
+          border:1.5px solid #D5DEFA;border-radius:12px;font-size:13px;
+          font-family:inherit;color:#0B1030;outline:none;background:#fff">
     </div>
   </div>
 
@@ -7196,7 +7198,7 @@ function loadingHtml(text = 'Загрузка…') {
 
 function showError(containerId, msg) {
   const el = document.getElementById(containerId);
-  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#EF4444;font-size:13px">
+  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#D93A3F;font-size:13px">
     ⚠ ${esc(msg)}</div>`;
 }
 
@@ -7308,16 +7310,16 @@ async function initReceivingHub() {
     if (statsEl) {
       statsEl.innerHTML = `
         <div class="tk-stat-row">
-          ${rcStatChip('Приёмок сегодня', recToday.length, '#10B981', 'D1FAE5', iconReceive())}
-          ${rcStatChip('Отгрузок сегодня', shipToday.length, '#06B6D4', 'ECFEFF', iconShip())}
+          ${rcStatChip('Приёмок сегодня', recToday.length, '#16A34A', 'D1FAE5', iconReceive())}
+          ${rcStatChip('Отгрузок сегодня', shipToday.length, '#5585F1', 'ECFEFF', iconShip())}
           ${rcStatChip('Карантин',
             qActive.length,
-            qActive.length > 0 ? '#F59E0B' : '#10B981',
+            qActive.length > 0 ? '#F59E0B' : '#16A34A',
             qActive.length > 0 ? 'FEF3C7' : 'D1FAE5',
             iconQuarantine())}
           ${rcStatChip('Отклонено',
             recFailed.length,
-            recFailed.length > 0 ? '#EF4444' : '#94A3B8',
+            recFailed.length > 0 ? '#D93A3F' : '#94A3B8',
             recFailed.length > 0 ? 'FEE2E2' : 'F1F5F9',
             iconReject())}
         </div>`;
@@ -7498,7 +7500,7 @@ function rcReceivingRow(r, clickable = false) {
     <div class="doc-row" ${clickable ? `onclick="openReceivingDetail('${r.id}')"` : ''}
       style="margin-bottom:10px${clickable ? ';cursor:pointer' : ''}">
       <div class="doc-row-top">
-        <span style="font-size:11px;font-weight:600;color:#10B981;
+        <span style="font-size:11px;font-weight:600;color:#16A34A;
           background:#D1FAE518;padding:2px 7px;border-radius:6px">
           ${iconReceiveXs()} Приёмка
         </span>
@@ -7519,7 +7521,7 @@ function rcReceivingRow(r, clickable = false) {
           ${r.regime ? ` · ${esc(r.regime)}` : ''}
         </div>
         <div style="font-size:11px;font-weight:700;
-          color:${tempBad ? '#EF4444' : '#10B981'}">
+          color:${tempBad ? '#D93A3F' : '#16A34A'}">
           ${r.temp_at_receive != null
             ? `${r.temp_at_receive > 0 ? '+' : ''}${r.temp_at_receive}°C${tempBad ? ' ⚠' : ''}`
             : ''}
@@ -7538,7 +7540,7 @@ function rcShipmentRow(s, clickable = false) {
     <div class="doc-row" ${clickable ? `onclick="openShipmentDetail('${s.id}')"` : ''}
       style="margin-bottom:10px${clickable ? ';cursor:pointer' : ''}">
       <div class="doc-row-top">
-        <span style="font-size:11px;font-weight:600;color:#06B6D4;
+        <span style="font-size:11px;font-weight:600;color:#5585F1;
           background:#06B6D418;padding:2px 7px;border-radius:6px">
           ${iconShipXs()} Отгрузка
         </span>
@@ -7577,17 +7579,17 @@ function rcQuarantineRow(q) {
         Серия: ${esc(q.batch)}</div>` : ''}
       <div style="font-size:12px;color:#64748B;margin-top:5px">${esc(q.reason || '—')}</div>
       ${!isActive && q.resolved_at ? `
-        <div style="font-size:11px;color:#10B981;margin-top:4px">
+        <div style="font-size:11px;color:#16A34A;margin-top:4px">
           ✓ Снят с карантина ${fmtDate(q.resolved_at)}</div>` : ''}
     </div>`;
 }
 
 function rcResultInfo(result) {
   return {
-    accepted:    { label: 'Принято',   icon: '✓', color: '#065F46', bg: '#D1FAE5' },
+    accepted:    { label: 'Принято',   icon: '✓', color: '#14703A', bg: '#D1FAE5' },
     conditional: { label: 'Условно',   icon: '⚡', color: '#92400E', bg: '#FEF3C7' },
     quarantine:  { label: 'Карантин',  icon: '🔶', color: '#92400E', bg: '#FEF3C7' },
-    rejected:    { label: 'Отклонено', icon: '✗', color: '#991B1B', bg: '#FEE2E2' },
+    rejected:    { label: 'Отклонено', icon: '✗', color: '#B32D31', bg: '#FEE2E2' },
   }[result] || { label: result || '—', icon: '', color: '#64748B', bg: '#F1F5F9' };
 }
 
@@ -7706,7 +7708,7 @@ function renderReceivingForm(suppliers) {
             <input type="number" class="form-input" id="rcf-temp"
               placeholder="напр. +8" step="0.1" oninput="rcUpdateTempWarn()"
               style="font-family:monospace;font-weight:700;flex:1">
-            <div id="rcf-temp-warn" style="font-size:12px;color:#EF4444;
+            <div id="rcf-temp-warn" style="font-size:12px;color:#D93A3F;
               display:none;font-weight:600">⚠ Выход из нормы!</div>
           </div>
         </div>
@@ -7901,10 +7903,10 @@ function renderReceivingDetail(r) {
           ? `${r.quantity} ${esc(r.units || 'уп.')}` : '—'}</span></div>
       <div class="info-row"><span class="info-key">Температура</span>
         <span class="info-val" style="font-weight:700;
-          color:${tempBad ? '#EF4444' : '#065F46'}">
+          color:${tempBad ? '#D93A3F' : '#14703A'}">
           ${r.temp_at_receive != null
             ? `${r.temp_at_receive > 0 ? '+' : ''}${r.temp_at_receive}°C
-               ${tempBad ? '<span style="color:#EF4444"> ⚠ Нарушение</span>' : ''}`
+               ${tempBad ? '<span style="color:#D93A3F"> ⚠ Нарушение</span>' : ''}`
             : '—'}
         </span>
       </div>
@@ -7913,13 +7915,13 @@ function renderReceivingDetail(r) {
     ${r.quarantine_note ? `
       <div class="info-block" style="margin:0 16px 12px;border-left:3px solid #F59E0B">
         <div class="info-block-title">Карантин / причина отклонения</div>
-        <div style="padding:12px 16px;font-size:13px;color:#1E1B4B">${esc(r.quarantine_note)}</div>
+        <div style="padding:12px 16px;font-size:13px;color:#0B1030">${esc(r.quarantine_note)}</div>
       </div>` : ''}
 
     ${r.notes ? `
       <div class="info-block" style="margin:0 16px 12px">
         <div class="info-block-title">Примечание</div>
-        <div style="padding:12px 16px;font-size:13px;color:#1E1B4B">${esc(r.notes)}</div>
+        <div style="padding:12px 16px;font-size:13px;color:#0B1030">${esc(r.notes)}</div>
       </div>` : ''}
 
     <div class="info-block" style="margin:0 16px 12px">
@@ -7949,7 +7951,7 @@ function renderReceivingPrintHtml(r) {
     <div class="print-wrap">
       <div class="print-sheet">
         <div class="print-top">
-          <div class="print-logo-box" style="background:linear-gradient(135deg,#10B981,#059669)">
+          <div class="print-logo-box" style="background:linear-gradient(135deg,#16A34A,#059669)">
             ${iconReceiveLg()}
           </div>
           <div>
@@ -7981,10 +7983,10 @@ function renderReceivingPrintHtml(r) {
               ${r.quantity != null ? `${r.quantity} ${esc(r.units || 'уп.')}` : '—'}</td></tr>
             <tr>
               <td>Температура при приёмке</td>
-              <td style="font-weight:700;color:${tempBad ? '#EF4444' : '#065F46'}">
+              <td style="font-weight:700;color:${tempBad ? '#D93A3F' : '#14703A'}">
                 ${r.temp_at_receive != null
                   ? `${r.temp_at_receive > 0 ? '+' : ''}${r.temp_at_receive}°C
-                     ${tempBad ? '<b style="color:#EF4444"> — НАРУШЕНИЕ!</b>' : '— норма'}`
+                     ${tempBad ? '<b style="color:#D93A3F"> — НАРУШЕНИЕ!</b>' : '— норма'}`
                   : '—'}
               </td>
             </tr>
@@ -8124,7 +8126,7 @@ function renderShipmentForm(customers) {
 
       <!-- Инфоблок про 1С -->
       <div style="margin:0 16px 16px;padding:12px 14px;border-radius:12px;
-        background:#EEF2FF;border:1.5px solid #C7D2FE;font-size:12px;color:#4F46E5">
+        background:#E8EEFF;border:1.5px solid #D5DEFA;font-size:12px;color:#2F55E4">
         💡 Детальный протокол отгрузки (Ф-ОК-06) оформляется в модуле
         <b>Возвраты и отзывы</b>. Данная запись фиксирует факт отгрузки.
         Первичный учёт — в <b>1С 8.3</b>.
@@ -8224,7 +8226,7 @@ async function openShipmentDetail(id) {
 
         <div style="padding:14px 16px;font-size:12px;color:#94A3B8">
           Детальный протокол отгрузки (Ф-ОК-06) — в модуле
-          <span style="color:#4F46E5;cursor:pointer"
+          <span style="color:#2F55E4;cursor:pointer"
             onclick="showScreen('returns-hub')">Возвраты и отзывы</span>
         </div>`;
     }
@@ -8366,7 +8368,7 @@ async function openQuarantineDetail(id) {
         ${isActive && canEditRc() ? `
           <div style="padding:12px 16px 0">
             <button class="btn-primary" onclick="resolveQuarantine(${id})"
-              style="background:#10B981;width:100%;font-size:13px">
+              style="background:#16A34A;width:100%;font-size:13px">
               ✓ Снять с карантина
             </button>
           </div>` : ''}
@@ -8381,7 +8383,7 @@ async function openQuarantineDetail(id) {
             <span class="info-val">
               <span class="badge" style="
                 background:${isActive ? '#FEF3C7' : '#D1FAE5'};
-                color:${isActive ? '#92400E' : '#065F46'}">
+                color:${isActive ? '#92400E' : '#14703A'}">
                 ${isActive ? '🔶 Активный' : '✓ Снят'}
               </span>
             </span>
@@ -8395,13 +8397,13 @@ async function openQuarantineDetail(id) {
 
         <div class="info-block" style="margin:0 16px 12px">
           <div class="info-block-title">Причина</div>
-          <div style="padding:12px 16px;font-size:13px;color:#1E1B4B">${esc(data.reason)}</div>
+          <div style="padding:12px 16px;font-size:13px;color:#0B1030">${esc(data.reason)}</div>
         </div>
 
         ${data.notes ? `
           <div class="info-block" style="margin:0 16px 12px">
             <div class="info-block-title">Примечание</div>
-            <div style="padding:12px 16px;font-size:13px;color:#1E1B4B">${esc(data.notes)}</div>
+            <div style="padding:12px 16px;font-size:13px;color:#0B1030">${esc(data.notes)}</div>
           </div>` : ''}`;
     }
   } catch (err) {
@@ -8536,7 +8538,7 @@ function getReceivingScreensHtml() {
       </button>
       <button class="btn-secondary" onclick="openShipmentForm()"
         style="font-size:13px;padding:12px 10px;border-radius:12px;text-align:left">
-        <div style="font-weight:700;color:#06B6D4;margin-bottom:3px">Отгрузка</div>
+        <div style="font-weight:700;color:#5585F1;margin-bottom:3px">Отгрузка</div>
         <div style="font-size:11px;color:#94A3B8">Новая запись</div>
       </button>
       <button class="btn-secondary" onclick="openQuarantineForm(null)"
@@ -8546,13 +8548,13 @@ function getReceivingScreensHtml() {
       </button>
       <button class="btn-secondary" onclick="openReceivingList()"
         style="font-size:13px;padding:12px 10px;border-radius:12px;text-align:left">
-        <div style="font-weight:700;color:#4F46E5;margin-bottom:3px">Журнал</div>
+        <div style="font-weight:700;color:#2F55E4;margin-bottom:3px">Журнал</div>
         <div style="font-size:11px;color:#94A3B8">Все записи</div>
       </button>
     </div>
 
-    <div style="padding:10px 13px;border-radius:12px;background:#EEF2FF;
-      border:1.5px solid #C7D2FE;font-size:12px;color:#4F46E5;margin-bottom:14px">
+    <div style="padding:10px 13px;border-radius:12px;background:#E8EEFF;
+      border:1.5px solid #D5DEFA;font-size:12px;color:#2F55E4;margin-bottom:14px">
       💡 Первичный учёт — <b>1С 8.3</b>. Данный журнал — GDP-запись для контроля качества.
     </div>
   </div>
@@ -8590,7 +8592,7 @@ function getReceivingScreensHtml() {
   </div>
 
   <!-- Табы -->
-  <div style="display:flex;gap:0;padding:10px 16px 0;border-bottom:2px solid #E0D9FF">
+  <div style="display:flex;gap:0;padding:10px 16px 0;border-bottom:2px solid #D5DEFA">
     <button id="rc-tab-receiving" class="rc-tab active"
       onclick="rcSetTab('receiving')">Приёмка</button>
     <button id="rc-tab-shipment" class="rc-tab"
@@ -8830,7 +8832,7 @@ function loadingHtml(text = 'Загрузка…') {
 
 function showError(containerId, msg) {
   const el = document.getElementById(containerId);
-  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#EF4444;font-size:13px">
+  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#D93A3F;font-size:13px">
     ⚠ ${esc(msg)}</div>`;
 }
 
@@ -8930,13 +8932,13 @@ async function initReturnsHub() {
       statsEl.innerHTML = `
         <div class="tk-stat-row">
           ${rtStatChip('Открытых', open.length,
-            open.length > 0 ? '#EF4444' : '#10B981',
+            open.length > 0 ? '#D93A3F' : '#16A34A',
             open.length > 0 ? 'FEE2E2' : 'D1FAE5', iconReturn())}
           ${rtStatChip('Ожидают решения', pending.length,
             pending.length > 0 ? '#F59E0B' : '#94A3B8',
             pending.length > 0 ? 'FEF3C7' : 'F1F5F9', iconDecision())}
           ${rtStatChip('Активных отзывов', recallA.length,
-            recallA.length > 0 ? '#7C3AED' : '#94A3B8',
+            recallA.length > 0 ? '#0F2698' : '#94A3B8',
             recallA.length > 0 ? 'EDE9FE' : 'F1F5F9', iconRecall())}
           ${rtStatChip('Всего возвратов', data.returns.length, '#64748B', 'F1F5F9', iconAll())}
         </div>`;
@@ -9067,7 +9069,7 @@ function rtEmptyState(label, onclick, canEdit) {
 function rtReturnRow(r, clickable = false) {
   const si = rtStatusInfo(r.status);
   const dirLabel = r.direction === 'inbound' ? '← Входящий' : '→ Исходящий';
-  const dirColor = r.direction === 'inbound' ? '#EF4444' : '#06B6D4';
+  const dirColor = r.direction === 'inbound' ? '#D93A3F' : '#5585F1';
 
   return `
     <div class="doc-row" ${clickable ? `onclick="openReturnCard('${r.id}')"` : ''}
@@ -9088,7 +9090,7 @@ function rtReturnRow(r, clickable = false) {
       <div style="font-size:12px;color:#64748B;margin-top:4px">
         ${esc(r.counterparty_name || '—')}
       </div>
-      <div style="font-size:12px;color:#1E1B4B;margin-top:4px;font-style:italic">
+      <div style="font-size:12px;color:#0B1030;margin-top:4px;font-style:italic">
         ${esc(r.product_name || '')}
         ${r.batch ? `<span style="color:#94A3B8"> · сер. ${esc(r.batch)}</span>` : ''}
       </div>
@@ -9103,11 +9105,11 @@ function rtRecallRow(r, clickable = false) {
   return `
     <div class="doc-row" ${clickable ? `onclick="openRecallCard('${r.id}')"` : ''}
       style="margin-bottom:10px${clickable ? ';cursor:pointer' : ''}
-        ${isActive ? ';border-left:3px solid #7C3AED' : ''}">
+        ${isActive ? ';border-left:3px solid #0F2698' : ''}">
       <div class="doc-row-top">
         <span style="font-size:11px;font-weight:600;
-          color:${isActive ? '#5B21B6' : '#64748B'};
-          background:${isActive ? '#EDE9FE' : '#F1F5F9'};
+          color:${isActive ? '#0F2698' : '#64748B'};
+          background:${isActive ? '#E8EEFF' : '#F1F5F9'};
           padding:2px 7px;border-radius:6px">
           🚨 ${isActive ? 'Активный отзыв' : 'Завершён'}
         </span>
@@ -9120,19 +9122,19 @@ function rtRecallRow(r, clickable = false) {
         ${r.batch ? `Серия: ${esc(r.batch)} · ` : ''}${esc(r.initiator || '—')}
       </div>
       ${!isActive && r.completed_at ? `
-        <div style="font-size:11px;color:#10B981;margin-top:4px">
+        <div style="font-size:11px;color:#16A34A;margin-top:4px">
           ✓ Завершён ${fmtDate(r.completed_at)}</div>` : ''}
     </div>`;
 }
 
 function rtStatusInfo(status) {
   return {
-    open:             { label: 'Открыт',          color: '#991B1B', bg: '#FEE2E2' },
+    open:             { label: 'Открыт',          color: '#B32D31', bg: '#FEE2E2' },
     pending_decision: { label: 'Ожидает решения', color: '#92400E', bg: '#FEF3C7' },
-    approved:         { label: 'Принято',          color: '#065F46', bg: '#D1FAE5' },
+    approved:         { label: 'Принято',          color: '#14703A', bg: '#D1FAE5' },
     rejected:         { label: 'Отклонено',        color: '#6B7280', bg: '#F1F5F9' },
-    disposed:         { label: 'Утилизировано',    color: '#5B21B6', bg: '#EDE9FE' },
-    reissued:         { label: 'Повторный выпуск', color: '#065F46', bg: '#D1FAE5' },
+    disposed:         { label: 'Утилизировано',    color: '#0F2698', bg: '#E8EEFF' },
+    reissued:         { label: 'Повторный выпуск', color: '#14703A', bg: '#D1FAE5' },
     closed:           { label: 'Закрыт',           color: '#94A3B8', bg: '#F1F5F9' },
   }[status] || { label: status || '—', color: '#64748B', bg: '#F1F5F9' };
 }
@@ -9190,13 +9192,13 @@ function renderReturnForm() {
             <label class="radio-card" id="dir-inbound">
               <input type="radio" name="rt-dir" value="inbound" checked
                 onchange="rtToggleDirection(this)">
-              <span style="color:#EF4444;font-weight:700">← Входящий</span>
+              <span style="color:#D93A3F;font-weight:700">← Входящий</span>
               <small>От покупателя</small>
             </label>
             <label class="radio-card" id="dir-outbound">
               <input type="radio" name="rt-dir" value="outbound"
                 onchange="rtToggleDirection(this)">
-              <span style="color:#06B6D4;font-weight:700">→ Исходящий</span>
+              <span style="color:#5585F1;font-weight:700">→ Исходящий</span>
               <small>К поставщику</small>
             </label>
           </div>
@@ -9403,7 +9405,7 @@ function renderReturnCard(r, actions) {
 
   const si = rtStatusInfo(r.status);
   const dirLabel = r.direction === 'inbound' ? '← Входящий' : '→ Исходящий';
-  const dirColor = r.direction === 'inbound' ? '#EF4444' : '#06B6D4';
+  const dirColor = r.direction === 'inbound' ? '#D93A3F' : '#5585F1';
 
   // Доступные действия по статусу
   const actionBtns = [];
@@ -9480,7 +9482,7 @@ function renderReturnCard(r, actions) {
       <div class="info-block-title">Причина</div>
       <div class="info-row"><span class="info-key">Категория</span>
         <span class="info-val">${esc(rtCategoryLabel(r.return_category))}</span></div>
-      <div style="padding:10px 16px;font-size:13px;color:#1E1B4B">${esc(r.return_reason)}</div>
+      <div style="padding:10px 16px;font-size:13px;color:#0B1030">${esc(r.return_reason)}</div>
     </div>
 
     <!-- История действий -->
@@ -9507,16 +9509,16 @@ function renderReturnCard(r, actions) {
 function rtActionRow(a) {
   const labels = {
     opened:   { icon: '📋', color: '#94A3B8', label: 'Зарегистрирован' },
-    approved: { icon: '✓',  color: '#10B981', label: 'Принято решение: принять' },
-    rejected: { icon: '✗',  color: '#EF4444', label: 'Решение: отклонить' },
-    disposed: { icon: '🗑', color: '#7C3AED', label: 'Утилизировано (Ф-ОК-06/3)' },
-    reissued: { icon: '↩',  color: '#06B6D4', label: 'Повторный выпуск (Ф-ОК-06/4)' },
+    approved: { icon: '✓',  color: '#16A34A', label: 'Принято решение: принять' },
+    rejected: { icon: '✗',  color: '#D93A3F', label: 'Решение: отклонить' },
+    disposed: { icon: '🗑', color: '#0F2698', label: 'Утилизировано (Ф-ОК-06/3)' },
+    reissued: { icon: '↩',  color: '#5585F1', label: 'Повторный выпуск (Ф-ОК-06/4)' },
     notify:   { icon: '📨', color: '#F59E0B', label: 'Уведомление поставщика (Ф-ОК-06/2)' },
   };
   const info = labels[a.action_type] || { icon: '·', color: '#94A3B8', label: a.action_type };
 
   return `
-    <div style="display:flex;gap:10px;padding:10px 16px;border-top:1px solid #E0D9FF">
+    <div style="display:flex;gap:10px;padding:10px 16px;border-top:1px solid #D5DEFA">
       <div style="font-size:16px;line-height:1.4">${info.icon}</div>
       <div style="flex:1">
         <div style="font-size:12px;font-weight:700;color:${info.color}">${info.label}</div>
@@ -9668,7 +9670,7 @@ function rtBuildPrintHtml(r, actions, formType) {
     return `
       <div class="print-wrap"><div class="print-sheet">
         <div class="print-top">
-          <div class="print-logo-box" style="background:linear-gradient(135deg,#7C3AED,#5B21B6)">
+          <div class="print-logo-box" style="background:linear-gradient(135deg,#0F2698,#0F2698)">
             🗑
           </div>
           <div>
@@ -9743,7 +9745,7 @@ function rtBuildPrintHtml(r, actions, formType) {
               Ф-ОК-06/2 · ${fmtDate(r.reg_date)}
             </div>
           </div>
-          <div style="margin:10px 0;font-size:13px;color:#1E1B4B">
+          <div style="margin:10px 0;font-size:13px;color:#0B1030">
             Уведомляем Вас о возврате следующей продукции:
           </div>
           <table class="print-table">
@@ -9772,7 +9774,7 @@ function rtBuildPrintHtml(r, actions, formType) {
     return `
       <div class="print-wrap"><div class="print-sheet">
         <div class="print-top">
-          <div class="print-logo-box" style="background:linear-gradient(135deg,#06B6D4,#0891B2)">
+          <div class="print-logo-box" style="background:linear-gradient(135deg,#5585F1,#2F55E4)">
             ↩
           </div>
           <div>
@@ -9831,7 +9833,7 @@ function rtBuildPrintHtml(r, actions, formType) {
   return `
     <div class="print-wrap"><div class="print-sheet">
       <div class="print-top">
-        <div class="print-logo-box" style="background:linear-gradient(135deg,#7C3AED,#6D28D9)">
+        <div class="print-logo-box" style="background:linear-gradient(135deg,#0F2698,#6D28D9)">
           ${iconReturnLg()}
         </div>
         <div>
@@ -9910,7 +9912,7 @@ async function openRecallForm() {
   bodyEl.innerHTML = `
     <div class="form-wrap" style="padding-bottom:0">
       <div style="margin:0 16px 14px;padding:12px 14px;border-radius:12px;
-        background:#EDE9FE;border:1.5px solid #C4B5FD;font-size:12px;color:#5B21B6">
+        background:#E8EEFF;border:1.5px solid #D5DEFA;font-size:12px;color:#0F2698">
         🚨 <b>Отзыв продукции</b> (Ф-ОК-07) — исполняется по СОП-ОК-07.
         Требует немедленного уведомления всех покупателей получивших данную серию.
       </div>
@@ -10072,16 +10074,16 @@ async function openRecallCard(id) {
           </button>
           ${isActive && canEditRecall() ? `
             <button class="btn-secondary" onclick="closeRecall(${id})"
-              style="color:#10B981;border-color:#10B981">
+              style="color:#16A34A;border-color:#16A34A">
               ✓ Завершить отзыв
             </button>` : ''}
         </div>
 
         <div style="margin:12px 16px;padding:12px 14px;border-radius:12px;
-          background:${isActive ? '#EDE9FE' : '#F1F5F9'};
-          border:1.5px solid ${isActive ? '#C4B5FD' : '#E2E8F0'};
+          background:${isActive ? '#E8EEFF' : '#F1F5F9'};
+          border:1.5px solid ${isActive ? '#D5DEFA' : '#E2E8F0'};
           font-size:12px;font-weight:700;
-          color:${isActive ? '#5B21B6' : '#94A3B8'}">
+          color:${isActive ? '#0F2698' : '#94A3B8'}">
           🚨 ${isActive ? 'АКТИВНЫЙ ОТЗЫВ ПРОДУКЦИИ' : 'Отзыв завершён ' + fmtDate(data.completed_at)}
         </div>
 
@@ -10109,13 +10111,13 @@ async function openRecallCard(id) {
 
         <div class="info-block" style="margin:0 16px 12px">
           <div class="info-block-title">Причина</div>
-          <div style="padding:12px 16px;font-size:13px;color:#1E1B4B">${esc(data.reason)}</div>
+          <div style="padding:12px 16px;font-size:13px;color:#0B1030">${esc(data.reason)}</div>
         </div>
 
         ${data.notes ? `
           <div class="info-block" style="margin:0 16px 12px">
             <div class="info-block-title">Примечание</div>
-            <div style="padding:12px 16px;font-size:13px;color:#1E1B4B">${esc(data.notes)}</div>
+            <div style="padding:12px 16px;font-size:13px;color:#0B1030">${esc(data.notes)}</div>
           </div>` : ''}`;
     }
   } catch (err) {
@@ -10151,7 +10153,7 @@ function openRecallPrint() {
   bodyEl.innerHTML = `
     <div class="print-wrap"><div class="print-sheet">
       <div class="print-top">
-        <div class="print-logo-box" style="background:linear-gradient(135deg,#7C3AED,#5B21B6)">
+        <div class="print-logo-box" style="background:linear-gradient(135deg,#0F2698,#0F2698)">
           🚨
         </div>
         <div>
@@ -10308,18 +10310,18 @@ function getReturnsScreensHtml() {
       </button>
       <button class="btn-secondary" onclick="openReturnsList()"
         style="font-size:13px;padding:12px 10px;border-radius:12px;text-align:left">
-        <div style="font-weight:700;color:#7C3AED;margin-bottom:3px">Журнал</div>
+        <div style="font-weight:700;color:#0F2698;margin-bottom:3px">Журнал</div>
         <div style="font-size:11px;color:#94A3B8">Ф-ОК-06/1</div>
       </button>
       <button class="btn-secondary" onclick="() => { RT.tab='recalls'; openReturnsList(); }"
         style="font-size:13px;padding:12px 10px;border-radius:12px;text-align:left;
-          border-color:#EF4444">
-        <div style="font-weight:700;color:#EF4444;margin-bottom:3px">🚨 Отзыв</div>
+          border-color:#D93A3F">
+        <div style="font-weight:700;color:#D93A3F;margin-bottom:3px">🚨 Отзыв</div>
         <div style="font-size:11px;color:#94A3B8">Ф-ОК-07 · Recall</div>
       </button>
       <button class="btn-secondary" onclick="openReturnsList()"
         style="font-size:13px;padding:12px 10px;border-radius:12px;text-align:left">
-        <div style="font-weight:700;color:#4F46E5;margin-bottom:3px">Все записи</div>
+        <div style="font-weight:700;color:#2F55E4;margin-bottom:3px">Все записи</div>
         <div style="font-size:11px;color:#94A3B8">Возвраты + Отзывы</div>
       </button>
     </div>
@@ -10350,7 +10352,7 @@ function getReturnsScreensHtml() {
     <div class="hdr-action" id="rtl-add-btn" onclick="openReturnForm()">+</div>
   </div>
 
-  <div style="display:flex;gap:0;padding:10px 16px 0;border-bottom:2px solid #E0D9FF">
+  <div style="display:flex;gap:0;padding:10px 16px 0;border-bottom:2px solid #D5DEFA">
     <button id="rt-tab-returns" class="rc-tab active"
       onclick="rtSetTab('returns')">Возвраты</button>
     <button id="rt-tab-recalls" class="rc-tab"
@@ -10589,7 +10591,7 @@ function qLoadingHtml(text='Загрузка…') {
 }
 function qShowError(id, msg) {
   const el = document.getElementById(id);
-  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#EF4444;font-size:13px">
+  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#D93A3F;font-size:13px">
     ⚠ ${qEsc(msg)}</div>`;
 }
 
@@ -10721,13 +10723,13 @@ async function initQualityHub() {
       statsEl.innerHTML = `
         <div class="tk-stat-row" style="grid-template-columns:repeat(2,1fr);gap:8px">
           ${qStatChip('Жалоб открыто', openComplaints.length,
-            openComplaints.length ? '#EF4444' : '#10B981',
+            openComplaints.length ? '#D93A3F' : '#16A34A',
             openComplaints.length ? 'FEE2E2' : 'D1FAE5', '📋')}
           ${qStatChip('Откл. открыто', openDeviations.length,
             openDeviations.length ? '#F59E0B' : '#94A3B8',
             openDeviations.length ? 'FEF3C7' : 'F1F5F9', '⚠')}
           ${qStatChip('CAPA просроч.', overdueCapas.length,
-            overdueCapas.length ? '#7C3AED' : '#94A3B8',
+            overdueCapas.length ? '#0F2698' : '#94A3B8',
             overdueCapas.length ? 'EDE9FE' : 'F1F5F9', '📌')}
           ${qStatChip('Истекает ≤90д', expiringQ.length,
             expiringQ.length ? '#F59E0B' : '#94A3B8',
@@ -10872,7 +10874,7 @@ function qDefectsList() {
           ${qEsc(d.reg_number || 'Без номера')}
           <span style="font-weight:400;color:#94A3B8;font-size:12px"> · ${qFmtDate(d.detected_date)}</span>
         </div>
-        <div style="font-size:12px;color:#1E1B4B;margin-top:4px;font-style:italic">
+        <div style="font-size:12px;color:#0B1030;margin-top:4px;font-style:italic">
           ${qEsc(d.product_name || '—')}
           ${d.batch ? `<span style="color:#94A3B8"> · ${qEsc(d.batch)}</span>` : ''}
         </div>
@@ -10884,7 +10886,7 @@ function qDefectsList() {
 
 function qDefectTypeLabel(t) { return { defect:'Брак', falsified:'Фальсификат', substandard:'Недоброкач.' }[t] || t || '—'; }
 function qDefectTypeBg(t)    { return { defect:'FEE2E2', falsified:'EDE9FE', substandard:'FEF3C7' }[t] || 'F1F5F9'; }
-function qDefectTypeColor(t) { return { defect:'#991B1B', falsified:'#5B21B6', substandard:'#92400E' }[t] || '#64748B'; }
+function qDefectTypeColor(t) { return { defect:'#B32D31', falsified:'#0F2698', substandard:'#92400E' }[t] || '#64748B'; }
 
 /* ─────────────────────────── 8.2 СРОКИ ГОДНОСТИ ─────────────────────────── */
 
@@ -10897,14 +10899,14 @@ function qExpiryList() {
       const diff = Math.ceil((new Date(e.expiry_date) - new Date()) / 86400000);
       const urgent = diff <= 30;
       const warn   = diff <= 90;
-      const color  = diff < 0 ? '#EF4444' : urgent ? '#EF4444' : warn ? '#F59E0B' : '#10B981';
+      const color  = diff < 0 ? '#D93A3F' : urgent ? '#D93A3F' : warn ? '#F59E0B' : '#16A34A';
       const bg     = diff < 0 ? 'FEE2E2' : urgent ? 'FEE2E2' : warn ? 'FEF3C7' : 'D1FAE5';
       const label  = diff < 0 ? `Истёк ${Math.abs(diff)} дн. назад`
         : diff === 0 ? 'Истекает сегодня'
         : `Осталось ${diff} дн.`;
       return `
         <div class="doc-row" onclick="openQCard('expiry','${e.id}')"
-          style="cursor:pointer;margin-bottom:10px${urgent ? ';border-left:3px solid #EF4444' : ''}">
+          style="cursor:pointer;margin-bottom:10px${urgent ? ';border-left:3px solid #D93A3F' : ''}">
           <div class="doc-row-top">
             <span style="font-size:11px;font-weight:700;color:${color};
               background:#${bg};padding:2px 7px;border-radius:6px">${label}</span>
@@ -10994,10 +10996,10 @@ function qDeviationsList() {
       const isOverdue = item.status !== 'closed' && item.due_date && item.due_date < qToday();
       return `
         <div class="doc-row" onclick="openQCard('capas','${item.id}')"
-          style="cursor:pointer;margin-bottom:10px${isOverdue ? ';border-left:3px solid #7C3AED' : ''}">
+          style="cursor:pointer;margin-bottom:10px${isOverdue ? ';border-left:3px solid #0F2698' : ''}">
           <div class="doc-row-top">
-            <span style="font-size:11px;font-weight:700;color:#5B21B6;
-              background:#EDE9FE;padding:2px 7px;border-radius:6px">📌 CAPA</span>
+            <span style="font-size:11px;font-weight:700;color:#0F2698;
+              background:#E8EEFF;padding:2px 7px;border-radius:6px">📌 CAPA</span>
             <span class="badge" style="background:${qStatusBg(item.status)};
               color:${qStatusColor(item.status)}">${qStatusLabel(item.status)}</span>
           </div>
@@ -11006,7 +11008,7 @@ function qDeviationsList() {
           </div>
           <div style="font-size:12px;color:#64748B;margin-top:4px">
             ${isOverdue
-              ? `<span style="color:#EF4444;font-weight:700">⚠ Просрочен · до ${qFmtDate(item.due_date)}</span>`
+              ? `<span style="color:#D93A3F;font-weight:700">⚠ Просрочен · до ${qFmtDate(item.due_date)}</span>`
               : (item.due_date ? `Срок: ${qFmtDate(item.due_date)}` : 'Без срока')}
           </div>
         </div>`;
@@ -11061,7 +11063,7 @@ function qRisksList() {
   return `<div style="padding:14px 16px 0">` +
     QM.risks.map(r => {
       const rpn = (r.probability || 0) * (r.severity_score || 0) * (r.detectability || 0);
-      const rColor = rpn >= 100 ? '#EF4444' : rpn >= 50 ? '#F59E0B' : '#10B981';
+      const rColor = rpn >= 100 ? '#D93A3F' : rpn >= 50 ? '#F59E0B' : '#16A34A';
       const rBg    = rpn >= 100 ? 'FEE2E2' : rpn >= 50 ? 'FEF3C7' : 'D1FAE5';
       return `
         <div class="doc-row" onclick="openQCard('risks','${r.id}')"
@@ -11116,9 +11118,9 @@ function qStatusLabel(s) {
 }
 function qStatusColor(s) {
   return {
-    open:'#991B1B', pending:'#92400E', in_progress:'#1E3A8A',
-    closed:'#94A3B8', quarantine:'#5B21B6', approved:'#065F46',
-    rejected:'#374151', planned:'#0E7490', completed:'#065F46',
+    open:'#B32D31', pending:'#92400E', in_progress:'#06116B',
+    closed:'#94A3B8', quarantine:'#0F2698', approved:'#14703A',
+    rejected:'#374151', planned:'#2F55E4', completed:'#14703A',
   }[s] || '#64748B';
 }
 function qStatusBg(s) {
@@ -11372,7 +11374,7 @@ function qDeviationForm() { return `
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
           <label class="radio-card">
             <input type="radio" name="qf-severity" value="minor" checked>
-            <span style="color:#10B981;font-weight:700;font-size:12px">Незначительное</span>
+            <span style="color:#16A34A;font-weight:700;font-size:12px">Незначительное</span>
           </label>
           <label class="radio-card">
             <input type="radio" name="qf-severity" value="major">
@@ -11380,7 +11382,7 @@ function qDeviationForm() { return `
           </label>
           <label class="radio-card">
             <input type="radio" name="qf-severity" value="critical">
-            <span style="color:#EF4444;font-weight:700;font-size:12px">Критическое</span>
+            <span style="color:#D93A3F;font-weight:700;font-size:12px">Критическое</span>
           </label>
         </div>
       </div>
@@ -11479,7 +11481,7 @@ function qRiskForm() { return `
     <div class="form-section">
       <div class="form-section-title">RPN — оценка (FMEA)</div>
       <div style="margin:0 16px 10px;padding:10px;border-radius:10px;
-        background:#EEF2FF;font-size:12px;color:#4F46E5">
+        background:#E8EEFF;font-size:12px;color:#2F55E4">
         RPN = Вероятность × Серьёзность × Обнаруживаемость (1–10)
       </div>
       <div class="form-row-2">
@@ -11503,7 +11505,7 @@ function qRiskForm() { return `
         <div class="form-group">
           <label class="form-label">RPN</label>
           <div id="qf-rpn-display" class="form-input" style="background:#F8FAFC;
-            font-weight:700;font-size:18px;color:#4F46E5;text-align:center">125</div>
+            font-weight:700;font-size:18px;color:#2F55E4;text-align:center">125</div>
         </div>
       </div>
     </div>
@@ -11535,7 +11537,7 @@ function qCalcRpn() {
   const el = document.getElementById('qf-rpn-display');
   if (el) {
     el.textContent = rpn;
-    el.style.color = rpn >= 100 ? '#EF4444' : rpn >= 50 ? '#F59E0B' : '#10B981';
+    el.style.color = rpn >= 100 ? '#D93A3F' : rpn >= 50 ? '#F59E0B' : '#16A34A';
   }
 }
 
@@ -11762,7 +11764,7 @@ function renderQCard(section, data) {
         style="font-size:12px">📄 Распечатать</button>
       ${section === 'deviations' && qCanEdit() ? `
         <button class="btn-secondary" onclick="openCAPAForm('${data.id}')"
-          style="font-size:12px;color:#5B21B6;border-color:#C4B5FD">
+          style="font-size:12px;color:#0F2698;border-color:#D5DEFA">
           + CAPA план
         </button>` : ''}
       ${section === 'inspections' && qCanEditQuality() ? `
@@ -11830,12 +11832,12 @@ function qDefectCard(d) {
   qInfoBlock('Описание', [
     ['Источник', qEsc(d.source || '—')],
   ]) +
-  `<div style="padding:0 16px 12px;font-size:13px;color:#1E1B4B">${qEsc(d.description)}</div>`;
+  `<div style="padding:0 16px 12px;font-size:13px;color:#0B1030">${qEsc(d.description)}</div>`;
 }
 
 function qExpiryCard(e) {
   const diff = Math.ceil((new Date(e.expiry_date) - new Date()) / 86400000);
-  const color = diff < 0 ? '#EF4444' : diff <= 30 ? '#EF4444' : diff <= 90 ? '#F59E0B' : '#10B981';
+  const color = diff < 0 ? '#D93A3F' : diff <= 30 ? '#D93A3F' : diff <= 90 ? '#F59E0B' : '#16A34A';
   return qInfoBlock('Контроль срока годности (Ф-ОК-08)', [
     ['Препарат', qEsc(e.product_name)],
     e.batch ? ['Серия', `<span style="font-family:monospace">${qEsc(e.batch)}</span>`] : null,
@@ -11860,11 +11862,11 @@ function qComplaintCard(c) {
   qInfoBlock('Суть жалобы', [
     c.product_name ? ['Препарат', qEsc(c.product_name)] : null,
   ]) +
-  `<div style="padding:0 16px 12px;font-size:13px;color:#1E1B4B">${qEsc(c.description)}</div>`;
+  `<div style="padding:0 16px 12px;font-size:13px;color:#0B1030">${qEsc(c.description)}</div>`;
 }
 
 function qDeviationCard(d) {
-  const sevColor = { critical:'#EF4444', major:'#F59E0B', minor:'#10B981' }[d.severity] || '#94A3B8';
+  const sevColor = { critical:'#D93A3F', major:'#F59E0B', minor:'#16A34A' }[d.severity] || '#94A3B8';
   const sevLabel = { critical:'🔴 Критическое', major:'🟡 Значительное', minor:'🟢 Незначительное' }[d.severity] || d.severity;
   return qInfoBlock('Отклонение (Ф-УО-01)', [
     ['Рег. номер', `<span style="font-family:monospace;font-weight:700">${qEsc(d.reg_number || '—')}</span>`],
@@ -11875,7 +11877,7 @@ function qDeviationCard(d) {
   ]) +
   `<div class="info-block" style="margin:0 16px 12px">
     <div class="info-block-title">Описание</div>
-    <div style="padding:10px 16px;font-size:13px;color:#1E1B4B">${qEsc(d.title)}</div>
+    <div style="padding:10px 16px;font-size:13px;color:#0B1030">${qEsc(d.title)}</div>
     ${d.description ? `<div style="padding:0 16px 10px;font-size:12px;color:#64748B">${qEsc(d.description)}</div>` : ''}
     ${d.immediate_action ? `<div class="info-row" style="padding:0 16px 10px">
       <span class="info-key" style="min-width:120px">Немедленные действия</span>
@@ -11889,7 +11891,7 @@ function qCapaCard(c) {
     ['Номер', `<span style="font-family:monospace;font-weight:700">${qEsc(c.capa_number || '—')}</span>`],
     ['Статус', `<span class="badge" style="background:${qStatusBg(c.status)};color:${qStatusColor(c.status)}">${qStatusLabel(c.status)}</span>`],
     ['Срок исполнения', isOverdue
-      ? `<span style="color:#EF4444;font-weight:700">⚠ ${qFmtDate(c.due_date)} (просрочен)</span>`
+      ? `<span style="color:#D93A3F;font-weight:700">⚠ ${qFmtDate(c.due_date)} (просрочен)</span>`
       : qFmtDate(c.due_date)],
     c.responsible ? ['Ответственный', qEsc(c.responsible)] : null,
   ]);
@@ -11908,7 +11910,7 @@ function qInspectionCard(ins) {
 
 function qRiskCard(r) {
   const rpn = (r.probability || 0) * (r.severity_score || 0) * (r.detectability || 0);
-  const rColor = rpn >= 100 ? '#EF4444' : rpn >= 50 ? '#F59E0B' : '#10B981';
+  const rColor = rpn >= 100 ? '#D93A3F' : rpn >= 50 ? '#F59E0B' : '#16A34A';
   return qInfoBlock('Анализ рисков (Ф-УР-01)', [
     ['Название', qEsc(r.risk_title)],
     ['Дата', qFmtDate(r.assessment_date)],
@@ -11920,11 +11922,11 @@ function qRiskCard(r) {
   ]) +
   (r.description ? `<div class="info-block" style="margin:0 16px 12px">
     <div class="info-block-title">Описание</div>
-    <div style="padding:10px 16px;font-size:13px;color:#1E1B4B">${qEsc(r.description)}</div>
+    <div style="padding:10px 16px;font-size:13px;color:#0B1030">${qEsc(r.description)}</div>
   </div>` : '') +
   (r.mitigation ? `<div class="info-block" style="margin:0 16px 12px">
     <div class="info-block-title">Меры снижения</div>
-    <div style="padding:10px 16px;font-size:13px;color:#1E1B4B">${qEsc(r.mitigation)}</div>
+    <div style="padding:10px 16px;font-size:13px;color:#0B1030">${qEsc(r.mitigation)}</div>
   </div>` : '');
 }
 
@@ -11937,11 +11939,11 @@ function qReviewCard(rev) {
   ]) +
   (rev.description ? `<div class="info-block" style="margin:0 16px 12px">
     <div class="info-block-title">Содержание / повестка</div>
-    <div style="padding:10px 16px;font-size:13px;color:#1E1B4B">${qEsc(rev.description)}</div>
+    <div style="padding:10px 16px;font-size:13px;color:#0B1030">${qEsc(rev.description)}</div>
   </div>` : '') +
   (rev.conclusions ? `<div class="info-block" style="margin:0 16px 12px">
     <div class="info-block-title">Выводы и решения (Ф-ОК-09/1)</div>
-    <div style="padding:10px 16px;font-size:13px;color:#1E1B4B">${qEsc(rev.conclusions)}</div>
+    <div style="padding:10px 16px;font-size:13px;color:#0B1030">${qEsc(rev.conclusions)}</div>
   </div>` : '');
 }
 
@@ -12086,7 +12088,7 @@ function qBuildPrint(section, d) {
   switch (section) {
     case 'defects':
       return qPrintSheet(
-        '🧪', 'linear-gradient(135deg,#EF4444,#B91C1C)',
+        '🧪', 'linear-gradient(135deg,#D93A3F,#B91C1C)',
         d.defect_type === 'falsified' ? 'АКТ О ФАЛЬСИФИЦИРОВАННОМ ЛП' : 'АКТ О БРАКОВАННОЙ ПРОДУКЦИИ',
         d.defect_type === 'substandard' ? 'Ф-ОК-05' : 'Ф-ОК-01', 'СОП-ОК-01',
         [
@@ -12121,7 +12123,7 @@ function qBuildPrint(section, d) {
 
     case 'complaints':
       return qPrintSheet(
-        '📋', 'linear-gradient(135deg,#06B6D4,#0891B2)',
+        '📋', 'linear-gradient(135deg,#5585F1,#2F55E4)',
         'ФОРМА ЖАЛОБЫ (РЕКЛАМАЦИИ)',
         'Ф-РП-01', 'СОП-РП-01',
         [
@@ -12160,7 +12162,7 @@ function qBuildPrint(section, d) {
 
     case 'capas':
       return qPrintSheet(
-        '📌', 'linear-gradient(135deg,#7C3AED,#5B21B6)',
+        '📌', 'linear-gradient(135deg,#0F2698,#0F2698)',
         'CAPA-ПЛАН',
         'Ф-УО-01/4', 'СОП-УО-01',
         [
@@ -12178,7 +12180,7 @@ function qBuildPrint(section, d) {
 
     case 'inspections':
       return qPrintSheet(
-        '🔍', 'linear-gradient(135deg,#10B981,#059669)',
+        '🔍', 'linear-gradient(135deg,#16A34A,#059669)',
         'ОТЧЁТ ПО САМОИНСПЕКЦИИ',
         'Ф-СМ-01/3', 'СОП-СМ-01',
         [
@@ -12196,7 +12198,7 @@ function qBuildPrint(section, d) {
     case 'risks': {
       const rpn = (d.probability || 0) * (d.severity_score || 0) * (d.detectability || 0);
       return qPrintSheet(
-        '🎯', 'linear-gradient(135deg,#4F46E5,#3730A3)',
+        '🎯', 'linear-gradient(135deg,#2F55E4,#0F2698)',
         'ПРОТОКОЛ АНАЛИЗА РИСКОВ',
         'Ф-УР-01', 'СОП-УР-01',
         [
@@ -12218,7 +12220,7 @@ function qBuildPrint(section, d) {
 
     case 'reviews':
       return qPrintSheet(
-        '📊', 'linear-gradient(135deg,#06B6D4,#0E7490)',
+        '📊', 'linear-gradient(135deg,#5585F1,#2F55E4)',
         'ОТЧЁТ ДЛЯ АНАЛИЗА СО СТОРОНЫ РУКОВОДСТВА',
         'Ф-ОК-09', 'СОП-ОК-09',
         [
@@ -12302,7 +12304,7 @@ function getQualityScreensHtml() {
             box-shadow:0 2px 8px rgba(0,0,0,.06)">
           <span style="font-size:22px;width:36px;text-align:center">${s.icon}</span>
           <div style="flex:1">
-            <div style="font-size:14px;font-weight:700;color:#1E1B4B">${s.label}</div>
+            <div style="font-size:14px;font-weight:700;color:#0B1030">${s.label}</div>
             <div style="font-size:11px;color:#94A3B8;margin-top:2px">${s.sub}</div>
           </div>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94A3B8"
@@ -12463,7 +12465,7 @@ function eqLoadingHtml(text = 'Загрузка…') {
 }
 function eqShowError(id, msg) {
   const el = document.getElementById(id);
-  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#EF4444;font-size:13px">
+  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#D93A3F;font-size:13px">
     ⚠ ${eqEsc(msg)}</div>`;
 }
 
@@ -12571,12 +12573,12 @@ async function initEquipmentHub() {
       statsEl.innerHTML = `
         <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;
           padding:0 16px">
-          ${eqStatChip('Оборудования', registry.length, '#4F46E5', 'EEF2FF', '🔧')}
+          ${eqStatChip('Оборудования', registry.length, '#2F55E4', 'EEF2FF', '🔧')}
           ${eqStatChip('ППР просрочено', overduePPR.length,
-            overduePPR.length ? '#EF4444' : '#94A3B8',
+            overduePPR.length ? '#D93A3F' : '#94A3B8',
             overduePPR.length ? 'FEE2E2' : 'F1F5F9', '🛠')}
           ${eqStatChip('Поверок просроч.', overdueCalib.length,
-            overdueCalib.length ? '#EF4444' : '#94A3B8',
+            overdueCalib.length ? '#D93A3F' : '#94A3B8',
             overdueCalib.length ? 'FEE2E2' : 'F1F5F9', '📏')}
           ${eqStatChip('Поверок ≤30 дн.', expiringSoon.length,
             expiringSoon.length ? '#F59E0B' : '#94A3B8',
@@ -12726,10 +12728,10 @@ function eqPPRList() {
       const overdue = p.planned_date && p.planned_date < today;
       return `
         <div class="doc-row" onclick="openEqCard('plan','${p.id}')"
-          style="cursor:pointer;margin:0 16px 10px${overdue ? ';border-left:3px solid #EF4444' : ''}">
+          style="cursor:pointer;margin:0 16px 10px${overdue ? ';border-left:3px solid #D93A3F' : ''}">
           <div class="doc-row-top">
             <span style="font-size:11px;font-weight:700;
-              color:${overdue ? '#EF4444' : '#F59E0B'};
+              color:${overdue ? '#D93A3F' : '#F59E0B'};
               background:${overdue ? '#FEE2E2' : '#FEF3C7'};
               padding:2px 7px;border-radius:6px">
               ${overdue ? '⚠ Просрочено' : '📅 Запланировано'}
@@ -12756,7 +12758,7 @@ function eqPPRList() {
       <div class="doc-row" onclick="openEqCard('log','${log.id}')"
         style="cursor:pointer;margin:0 16px 10px">
         <div class="doc-row-top">
-          <span style="font-size:11px;font-weight:700;color:#10B981;
+          <span style="font-size:11px;font-weight:700;color:#16A34A;
             background:#D1FAE5;padding:2px 7px;border-radius:6px">✓ Выполнено</span>
           <span style="font-size:11px;color:#94A3B8">${eqFmtDate(log.performed_date)}</span>
         </div>
@@ -12801,7 +12803,7 @@ function eqCalibrationList() {
         : null;
       const overdue  = diff !== null && diff < 0;
       const urgent   = diff !== null && diff <= 30 && diff >= 0;
-      const color    = overdue ? '#EF4444' : urgent ? '#F59E0B' : '#10B981';
+      const color    = overdue ? '#D93A3F' : urgent ? '#F59E0B' : '#16A34A';
       const bg       = overdue ? 'FEE2E2' : urgent ? 'FEF3C7' : 'D1FAE5';
       const statusTxt = overdue
         ? `Просрочено ${Math.abs(diff)} дн.`
@@ -12810,7 +12812,7 @@ function eqCalibrationList() {
         : 'Нет срока';
       return `
         <div class="doc-row" onclick="openEqCard('calibration','${c.id}')"
-          style="cursor:pointer;margin-bottom:10px${overdue ? ';border-left:3px solid #EF4444' : ''}">
+          style="cursor:pointer;margin-bottom:10px${overdue ? ';border-left:3px solid #D93A3F' : ''}">
           <div class="doc-row-top">
             <span style="font-size:11px;font-weight:700;color:${color};
               background:#${bg};padding:2px 7px;border-radius:6px">${statusTxt}</span>
@@ -12877,7 +12879,7 @@ function eqCleaningLabel(t) {
   return { daily:'Ежедневная', weekly:'Еженедельная', disinfection:'Дезинфекция', deep:'Генеральная' }[t] || (t || '—');
 }
 function eqCleaningColor(t) {
-  return { daily:'#065F46', weekly:'#1E3A8A', disinfection:'#5B21B6', deep:'#EF4444' }[t] || '#64748B';
+  return { daily:'#14703A', weekly:'#06116B', disinfection:'#0F2698', deep:'#D93A3F' }[t] || '#64748B';
 }
 function eqCleaningBg(t) {
   return { daily:'D1FAE5', weekly:'DBEAFE', disinfection:'EDE9FE', deep:'FEE2E2' }[t] || 'F1F5F9';
@@ -12933,7 +12935,7 @@ function eqPPRForm() {
             ${equipOptions}
           </select>
           ${eqCanEdit() ? `<div style="margin-top:6px">
-            <button class="btn-link" onclick="openEqRegistryForm()" style="font-size:12px;color:#4F46E5">
+            <button class="btn-link" onclick="openEqRegistryForm()" style="font-size:12px;color:#2F55E4">
               + Добавить в реестр
             </button>
           </div>` : ''}
@@ -13043,11 +13045,11 @@ function eqCalibrationForm() {
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
             <label class="radio-card">
               <input type="radio" name="eqf-result" value="passed" checked>
-              <span style="color:#10B981;font-weight:700;font-size:13px">✓ Пригодно</span>
+              <span style="color:#16A34A;font-weight:700;font-size:13px">✓ Пригодно</span>
             </label>
             <label class="radio-card">
               <input type="radio" name="eqf-result" value="failed">
-              <span style="color:#EF4444;font-weight:700;font-size:13px">✗ Не пригодно</span>
+              <span style="color:#D93A3F;font-weight:700;font-size:13px">✗ Не пригодно</span>
             </label>
           </div>
         </div>
@@ -13090,19 +13092,19 @@ function eqCleaningForm() { return `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <label class="radio-card">
             <input type="radio" name="eqf-cleaning-type" value="daily" checked>
-            <span style="font-size:12px;font-weight:700;color:#065F46">🧹 Ежедневная</span>
+            <span style="font-size:12px;font-weight:700;color:#14703A">🧹 Ежедневная</span>
           </label>
           <label class="radio-card">
             <input type="radio" name="eqf-cleaning-type" value="weekly">
-            <span style="font-size:12px;font-weight:700;color:#1E3A8A">📆 Еженедельная</span>
+            <span style="font-size:12px;font-weight:700;color:#06116B">📆 Еженедельная</span>
           </label>
           <label class="radio-card">
             <input type="radio" name="eqf-cleaning-type" value="disinfection">
-            <span style="font-size:12px;font-weight:700;color:#5B21B6">🧪 Дезинфекция</span>
+            <span style="font-size:12px;font-weight:700;color:#0F2698">🧪 Дезинфекция</span>
           </label>
           <label class="radio-card">
             <input type="radio" name="eqf-cleaning-type" value="deep">
-            <span style="font-size:12px;font-weight:700;color:#991B1B">🔥 Генеральная</span>
+            <span style="font-size:12px;font-weight:700;color:#B32D31">🔥 Генеральная</span>
           </label>
         </div>
       </div>
@@ -13365,7 +13367,7 @@ function renderEqCard(type, data) {
         style="font-size:12px">📄 Распечатать</button>
       ${type === 'plan' && eqCanEdit() ? `
         <button class="btn-secondary" onclick="openLogForm('${data.id}')"
-          style="font-size:12px;color:#10B981;border-color:#A7F3D0">
+          style="font-size:12px;color:#16A34A;border-color:#A7F3D0">
           ✓ Отметить выполнение
         </button>` : ''}
     </div>`;
@@ -13401,15 +13403,15 @@ function eqPlanCard(d) {
     d.equipment?.location ? ['Место', eqEsc(d.equipment.location)] : null,
     ['Вид работ', eqEsc(eqPPRTypeLabel(d.maintenance_type))],
     ['Плановая дата', overdue
-      ? `<span style="color:#EF4444;font-weight:700">⚠ ${eqFmtDate(d.planned_date)} (просрочено)</span>`
+      ? `<span style="color:#D93A3F;font-weight:700">⚠ ${eqFmtDate(d.planned_date)} (просрочено)</span>`
       : eqFmtDate(d.planned_date)],
     ['Периодичность', d.frequency ? eqEsc(eqFreqLabel(d.frequency)) : '—'],
     ['Ответственный', eqEsc(d.responsible || '—')],
-    ['Статус', `<span class="badge" style="background:${d.status==='done'?'D1FAE5':'FEF3C7'};color:${d.status==='done'?'#065F46':'#92400E'}">${d.status==='done'?'Выполнено':'Запланировано'}</span>`],
+    ['Статус', `<span class="badge" style="background:${d.status==='done'?'D1FAE5':'FEF3C7'};color:${d.status==='done'?'#14703A':'#92400E'}">${d.status==='done'?'Выполнено':'Запланировано'}</span>`],
   ]) +
   (d.description ? `<div class="info-block" style="margin:0 16px 12px">
     <div class="info-block-title">Описание работ</div>
-    <div style="padding:10px 16px;font-size:13px;color:#1E1B4B">${eqEsc(d.description)}</div>
+    <div style="padding:10px 16px;font-size:13px;color:#0B1030">${eqEsc(d.description)}</div>
   </div>` : '');
 }
 
@@ -13431,8 +13433,8 @@ function eqLogCard(d) {
 
 function eqCalibCard(c) {
   const result = c.result === 'passed'
-    ? '<span style="color:#10B981;font-weight:700">✓ Пригодно</span>'
-    : '<span style="color:#EF4444;font-weight:700">✗ Не пригодно</span>';
+    ? '<span style="color:#16A34A;font-weight:700">✓ Пригодно</span>'
+    : '<span style="color:#D93A3F;font-weight:700">✗ Не пригодно</span>';
   const diff = c.next_calibration_date
     ? Math.ceil((new Date(c.next_calibration_date) - new Date()) / 86400000)
     : null;
@@ -13443,7 +13445,7 @@ function eqCalibCard(c) {
     ['Вид поверки', eqEsc(eqCalibTypeLabel(c.calibration_type))],
     ['Дата поверки', eqFmtDate(c.last_calibration_date)],
     ['Следующая', diff !== null
-      ? `${eqFmtDate(c.next_calibration_date)} <span style="color:${diff<0?'#EF4444':diff<=30?'#F59E0B':'#10B981'};font-weight:700">(${diff<0?'просрочено '+Math.abs(diff)+' дн.':diff+' дн.'})</span>`
+      ? `${eqFmtDate(c.next_calibration_date)} <span style="color:${diff<0?'#D93A3F':diff<=30?'#F59E0B':'#16A34A'};font-weight:700">(${diff<0?'просрочено '+Math.abs(diff)+' дн.':diff+' дн.'})</span>`
       : '—'],
     ['Результат', result],
     c.certificate_number ? ['Свидетельство №', `<span style="font-family:monospace">${eqEsc(c.certificate_number)}</span>`] : null,
@@ -13639,7 +13641,7 @@ function eqBuildPrint(type, d) {
 
     case 'log':
       return eqPrintSheet(
-        '✅', 'linear-gradient(135deg,#10B981,#059669)',
+        '✅', 'linear-gradient(135deg,#16A34A,#059669)',
         'АКТ ВЫПОЛНЕНИЯ ТО / ППР',
         'Ф-ОБ-01', 'СОП-ОБ-01',
         [
@@ -13657,7 +13659,7 @@ function eqBuildPrint(type, d) {
     case 'calibration': {
       const result = d.result === 'passed' ? 'Пригодно к применению' : 'НЕ пригодно';
       return eqPrintSheet(
-        '📏', 'linear-gradient(135deg,#4F46E5,#3730A3)',
+        '📏', 'linear-gradient(135deg,#2F55E4,#0F2698)',
         'РЕЕСТР КАЛИБРОВОЧНЫХ РАБОТ И ПОВЕРОК',
         'Ф-ОБ-02', 'СОП-ОБ-02',
         [
@@ -13678,7 +13680,7 @@ function eqBuildPrint(type, d) {
 
     case 'cleaning':
       return eqPrintSheet(
-        '🧹', 'linear-gradient(135deg,#06B6D4,#0891B2)',
+        '🧹', 'linear-gradient(135deg,#5585F1,#2F55E4)',
         'ЖУРНАЛ УБОРКИ ТРАНСПОРТНЫХ СРЕДСТВ',
         'Ф-ОБ-03', 'СОП-ТС-02',
         [
@@ -13759,7 +13761,7 @@ function getEquipmentScreensHtml() {
             box-shadow:0 2px 8px rgba(0,0,0,.06)">
           <span style="font-size:22px;width:36px;text-align:center">${s.icon}</span>
           <div style="flex:1">
-            <div style="font-size:14px;font-weight:700;color:#1E1B4B">${s.label}</div>
+            <div style="font-size:14px;font-weight:700;color:#0B1030">${s.label}</div>
             <div style="font-size:11px;color:#94A3B8;margin-top:2px">${s.sub}</div>
           </div>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94A3B8"
@@ -13773,10 +13775,10 @@ function getEquipmentScreensHtml() {
     <div style="margin-top:12px">
       <button class="doc-row" onclick="openEqRegistry()"
         style="text-align:left;cursor:pointer;display:flex;align-items:center;gap:14px;
-          padding:14px 16px;border:0;background:#EEF2FF;border-radius:14px;width:100%">
+          padding:14px 16px;border:0;background:#E8EEFF;border-radius:14px;width:100%">
         <span style="font-size:22px;width:36px;text-align:center">📋</span>
         <div style="flex:1">
-          <div style="font-size:14px;font-weight:700;color:#4F46E5">Реестр оборудования</div>
+          <div style="font-size:14px;font-weight:700;color:#2F55E4">Реестр оборудования</div>
           <div style="font-size:11px;color:#94A3B8;margin-top:2px">Все единицы и СИ</div>
         </div>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94A3B8"
@@ -13912,8 +13914,8 @@ async function openEqRegistry() {
         EQ.registry.map(e => `
           <div class="doc-row" style="margin-bottom:10px">
             <div class="doc-row-top">
-              <span style="font-size:11px;font-weight:700;color:#4F46E5;
-                background:#EEF2FF;padding:2px 7px;border-radius:6px">
+              <span style="font-size:11px;font-weight:700;color:#2F55E4;
+                background:#E8EEFF;padding:2px 7px;border-radius:6px">
                 ${eqEsc(catLabels[e.category] || e.category || '—')}
               </span>
               ${e.inventory_number ? `<span style="font-family:monospace;font-size:11px;color:#94A3B8">
@@ -13961,23 +13963,23 @@ if (typeof window !== 'undefined') {
    DESIGN TOKENS
 ══════════════════════════════════════════════════ */
 :root {
-  --bg:       #F0EDFF;
+  --bg:       #F1F3F8;
   --surface:  #FFFFFF;
-  --indigo:   #4F46E5;
-  --cyan:     #06B6D4;
-  --purple:   #7C3AED;
-  --green:    #10B981;
+  --indigo:   #2F55E4;
+  --cyan:     #5585F1;
+  --purple:   #0F2698;
+  --green:    #16A34A;
   --amber:    #F59E0B;
-  --red:      #EF4444;
+  --red:      #D93A3F;
   --rose:     #F43F5E;
   --teal:     #14B8A6;
   --orange:   #F97316;
   --pink:     #EC4899;
-  --violet:   #8B5CF6;
-  --text:     #1E1B4B;
+  --violet:   #5585F1;
+  --text:     #0B1030;
   --text2:    #64748B;
   --text3:    #94A3B8;
-  --border:   #E0D9FF;
+  --border:   #D5DEFA;
   --radius:   16px;
   --nav-h:    60px;
   --hdr-h:    56px;
@@ -14130,12 +14132,12 @@ html, body {
 .module-sub   { font-size: 10px; color: var(--text3); margin-top: 3px; }
 
 /* Цвета модулей */
-.mc-indigo { background: #EEF2FF; color: #4F46E5; }
-.mc-cyan   { background: #ECFEFF; color: #06B6D4; }
-.mc-green  { background: #DCFCE7; color: #10B981; }
+.mc-indigo { background: #E8EEFF; color: #2F55E4; }
+.mc-cyan   { background: #ECFEFF; color: #5585F1; }
+.mc-green  { background: #DCFCE7; color: #16A34A; }
 .mc-amber  { background: #FEF3C7; color: #D97706; }
 .mc-pink   { background: #FCE7F3; color: #EC4899; }
-.mc-violet { background: #EDE9FE; color: #8B5CF6; }
+.mc-violet { background: #E8EEFF; color: #5585F1; }
 .mc-teal   { background: #CCFBF1; color: #14B8A6; }
 .mc-orange { background: #FFF7ED; color: #F97316; }
 .mc-rose   { background: #FFF1F2; color: #F43F5E; }
@@ -14155,7 +14157,7 @@ html, body {
 ══════════════════════════════════════════════════ */
 .welcome-block {
   margin: 16px 16px 0;
-  background: linear-gradient(135deg, #4F46E5, #7C3AED);
+  background: linear-gradient(135deg, #2F55E4, #0F2698);
   border-radius: var(--radius);
   padding: 16px;
   color: white;
@@ -14183,9 +14185,9 @@ html, body {
   border-radius: 10px;
   font-size: 12px; font-weight: 600;
 }
-.alert-error { background: #FEF2F2; color: #991B1B; border-left: 3px solid #EF4444; }
+.alert-error { background: #FEF2F2; color: #B32D31; border-left: 3px solid #D93A3F; }
 .alert-warn  { background: #FFFBEB; color: #92400E; border-left: 3px solid #F59E0B; }
-.alert-info  { background: #EEF2FF; color: #3730A3; border-left: 3px solid #4F46E5; }
+.alert-info  { background: #E8EEFF; color: #0F2698; border-left: 3px solid #2F55E4; }
 .alert-icon  { font-size: 15px; flex-shrink: 0; }
 .alert-text  { flex: 1; }
 .alert-arrow { font-size: 18px; color: inherit; opacity: .6; cursor: pointer; }
@@ -14268,7 +14270,7 @@ html, body {
 .radio-card input[type="radio"] { accent-color: var(--indigo); flex-shrink: 0; }
 .radio-card:has(input:checked) {
   border-color: var(--indigo);
-  background: #EEF2FF;
+  background: #E8EEFF;
 }
 
 /* ══════════════════════════════════════════════════
@@ -14346,7 +14348,7 @@ html, body {
 .print-top {
   display: flex; align-items: center; gap: 12px;
   padding: 14px 16px;
-  background: linear-gradient(135deg, #4F46E5, #7C3AED);
+  background: linear-gradient(135deg, #2F55E4, #0F2698);
   color: white;
 }
 .print-logo-box {
@@ -14408,7 +14410,7 @@ html, body {
 ══════════════════════════════════════════════════ */
 #splash {
   position: fixed; inset: 0; z-index: 999;
-  background: linear-gradient(160deg, #4F46E5 0%, #7C3AED 100%);
+  background: linear-gradient(160deg, #2F55E4 0%, #0F2698 100%);
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
   color: white;
@@ -14477,6 +14479,548 @@ html, body {
   font-size: 11px; color: var(--text3); margin-top: 4px;
 }
 </style>
+<style id="gdp-theme">/* ═══════════════════════════════════════════════════════════
+   GDP · 1А-ФАРМ — фирменная тема (слой поверх базовых стилей)
+   Цвета взяты с логотипа; срезанные углы — мотив логотипа.
+═══════════════════════════════════════════════════════════ */
+:root{
+  --navy:#06116B; --cobalt:#0F2698; --blue:#2F55E4; --sky:#5585F1; --ice:#E8EEFF; --ice2:#D5DEFA;
+  --ink:#0B1030; --ink2:#5B6280; --ink3:#9AA0B8; --line:#E3E7F1; --paper:#F1F3F8; --card:#FFFFFF;
+  --ok:#16A34A; --ok-t:#E3F6EA; --warn:#B76E00; --warn-t:#FFF4DB; --bad:#D93A3F; --bad-t:#FDECEC;
+  --cut:18px;
+  /* старые имена переменных, которые используют разделы — переведены на фирменные цвета */
+  --bg:var(--paper); --surface:var(--card); --indigo:var(--blue); --purple:var(--cobalt); --violet:var(--sky);
+  --cyan:var(--sky); --teal:var(--blue); --pink:var(--cobalt); --rose:var(--bad); --orange:var(--warn);
+  --green:var(--ok); --amber:#E0A100; --red:var(--bad);
+  --text:var(--ink); --text2:var(--ink2); --text3:var(--ink3); --border:var(--line); --radius:18px;
+}
+html,body{background:var(--paper)!important;color:var(--ink);font-family:'Golos Text',system-ui,-apple-system,'Segoe UI',sans-serif!important;
+  font-feature-settings:"tnum";-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit}
+.cut{clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+
+/* ── экраны ── */
+.screen{background:var(--paper);padding-bottom:calc(var(--nav-h,60px) + 40px + var(--safe-b,0px))}
+#app,.app{max-width:480px;margin:0 auto}
+
+/* ── шапки (оба семейства разделов) ── */
+.hdr,.hdr-simple,.screen-header{background:transparent!important;box-shadow:none!important;border:0!important;color:var(--ink)!important;
+  display:flex;align-items:center;gap:10px;padding:16px 16px 6px!important;position:sticky;top:0;z-index:20;
+  backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);background:rgba(241,243,248,.86)!important}
+.screen-header{flex-wrap:wrap}
+.screen-header h2,.hdr-simple-title{font-size:22px!important;font-weight:700!important;letter-spacing:-.4px;color:var(--ink)!important;margin:0;line-height:1.2;flex:1 1 auto}
+.screen-header h2{flex-basis:100%;padding:6px 2px 0}
+.hdr-simple-sub{font-size:13px!important;color:var(--ink2)!important}
+.back-btn,.btn-back{width:auto;min-width:44px;height:44px;padding:0 14px 0 10px!important;border-radius:14px!important;border:0!important;
+  background:var(--card)!important;color:var(--ink)!important;font-size:14px!important;font-weight:600;display:inline-flex;align-items:center;gap:4px;
+  box-shadow:0 1px 0 var(--line)!important;cursor:pointer}
+.back-btn svg{stroke:var(--ink)!important}
+.hdr-action{width:44px;height:44px;border-radius:14px!important;background:var(--card)!important;color:var(--ink)!important;border:0!important}
+.hdr-action svg{stroke:var(--ink)!important}
+
+/* ── кнопки ── */
+.btn-primary,button[type=submit]:not(.nav-btn){background:linear-gradient(135deg,var(--blue),var(--navy))!important;color:#fff!important;border:0!important;
+  min-height:52px;padding:0 20px!important;font-size:16px!important;font-weight:700!important;border-radius:16px!important;box-shadow:0 10px 22px -12px rgba(6,17,107,.7)!important;
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn-secondary,.btn-outline{background:var(--card)!important;color:var(--cobalt)!important;border:1.5px solid var(--ice2)!important;min-height:48px;
+  padding:0 16px!important;border-radius:14px!important;font-weight:600!important;font-size:15px!important;cursor:pointer}
+.btn-sm,.btn-xs{min-height:36px!important;padding:0 12px!important;font-size:13px!important;border-radius:11px!important}
+.btn-danger{background:var(--bad-t)!important;color:var(--bad)!important;border:0!important;border-radius:14px!important;min-height:44px;font-weight:600}
+.form-actions,.form-footer,.print-actions,.action-row{display:flex;gap:10px;flex-wrap:wrap;padding:16px!important;background:transparent!important;border:0!important}
+.form-actions>*,.form-footer>*{flex:1 1 140px}
+
+/* ── хабы разделов: карточки ── */
+.hub-cards,.card-grid,.section{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 14px 16px!important}
+.section{display:block}
+.hub-card{background:var(--card)!important;border:0!important;border-radius:22px!important;padding:16px!important;min-height:132px;display:flex;flex-direction:column;
+  gap:4px;cursor:pointer;box-shadow:none!important;text-align:left;transition:transform .12s}
+.hub-card:active{transform:scale(.98)}
+.hub-card:first-child{grid-column:span 2;min-height:116px;color:#fff;--cut:28px;
+  clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)));
+  background:linear-gradient(135deg,var(--sky) 0%,var(--blue) 40%,var(--cobalt) 75%,var(--navy) 100%)!important}
+.hub-card:first-child .hub-card-sub,.hub-card:first-child .hub-sub{color:#D8E0FF!important}
+.hub-card:first-child .hub-card-icon,.hub-card:first-child .hub-icon{background:rgba(255,255,255,.18)!important;color:#fff!important}
+.hub-card-icon,.hub-icon{width:42px;height:42px;border-radius:13px;background:var(--ice);color:var(--cobalt);display:grid;place-items:center;font-size:20px;margin-bottom:auto}
+.hub-card-label,.hub-label{font-size:16px!important;font-weight:700!important;line-height:1.2;margin-top:10px}
+.hub-card-sub,.hub-sub{font-size:12.5px!important;color:var(--ink2)!important}
+
+/* разделы 4–9: секции, строки, плитки */
+.section-title,.section-label,.group-header,.form-section-title,.info-block-title{font-size:13px!important;font-weight:600!important;color:var(--ink3)!important;
+  text-transform:none!important;letter-spacing:0!important;padding:18px 4px 8px!important;background:none!important;border:0!important}
+.doc-row,.act-item{background:var(--card)!important;border:0!important;border-radius:18px!important;padding:14px 16px!important;margin:0 0 8px!important;
+  box-shadow:none!important;display:flex;align-items:center;gap:12px;cursor:pointer}
+.doc-row{display:block}
+.doc-row-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.doc-title,.act-title{font-size:15px!important;font-weight:600!important;color:var(--ink)!important}
+.doc-code,.act-meta,.print-code-tag{font-size:12px!important;color:var(--ink3)!important}
+.section-link{color:var(--blue)!important;font-weight:600}
+.stat-chip,.tk-stat-row>*{background:var(--card)!important;border:0!important;border-radius:18px!important;box-shadow:none!important}
+.stat-chip-num{font-size:26px!important;font-weight:700!important;letter-spacing:-.6px;color:var(--ink)!important}
+.stat-chip-label{font-size:12px!important;color:var(--ink2)!important}
+.stat-chip-icon{background:var(--ice)!important;color:var(--cobalt)!important;border-radius:12px!important}
+.chip,.rc-tab,.filter-row button{border-radius:12px!important;border:0!important;background:var(--card)!important;color:var(--ink2)!important;font-weight:600;padding:9px 13px!important}
+.chip.active,.rc-tab.active,.filter-row .active{background:var(--navy)!important;color:#fff!important}
+.radio-card{border-radius:16px!important;border:1.5px solid var(--line)!important;background:var(--card)!important}
+.radio-card.active,.radio-card:has(input:checked){border-color:var(--blue)!important;background:var(--ice)!important}
+
+/* ── алерты ── */
+.alert,.alerts>*{border-radius:18px!important;border:0!important;padding:14px 16px!important;margin:8px 14px!important;display:flex;gap:10px;align-items:center;box-shadow:none!important}
+.alert-warn{background:var(--warn-t)!important;color:var(--warn)!important}
+.alert-error{background:var(--bad-t)!important;color:var(--bad)!important}
+.alert-info,.alert:not(.alert-warn):not(.alert-error){background:var(--ice)!important;color:var(--cobalt)!important}
+.alert-text{flex:1;font-size:14px}.alert-arrow{font-size:20px;opacity:.6;cursor:pointer}
+
+/* ── формы (оба семейства, плюс голые label>input в разделах 1–3) ── */
+.form-wrap,form{padding:4px 14px 8px}
+.form-section,.info-block,.card-section,.detail-fields{background:var(--card)!important;border:0!important;border-radius:22px!important;padding:6px 16px 14px!important;margin:0 0 12px!important;box-shadow:none!important}
+.form-group,form>label,.form-section>label{display:block;margin:12px 0 0!important;font-size:13px;font-weight:600;color:var(--ink2)}
+.form-label{font-size:13px!important;font-weight:600!important;color:var(--ink2)!important;margin-bottom:6px!important;display:block}
+.form-input,.form-select,.form-textarea,form input:not([type=checkbox]):not([type=radio]):not([type=hidden]),form select,form textarea{
+  width:100%;min-height:50px;padding:12px 14px!important;border-radius:14px!important;border:1.5px solid var(--line)!important;background:#FAFBFE!important;
+  color:var(--ink)!important;font-size:16px!important;font-weight:500;outline:none;box-shadow:none!important;margin-top:6px;transition:border-color .15s,background .15s}
+form textarea,.form-textarea{min-height:92px}
+.form-input:focus,.form-select:focus,.form-textarea:focus,form input:focus,form select:focus,form textarea:focus{border-color:var(--blue)!important;background:#fff!important}
+.form-row-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.checkbox-label{display:flex!important;align-items:center;gap:10px;font-size:15px!important;color:var(--ink)!important;font-weight:500!important;min-height:44px}
+.checkbox-label input,input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue)}
+.field-hint,.form-hint,.hint{font-size:12px;color:var(--ink3);font-weight:400;margin-top:4px}
+
+/* ── карточки-просмотр: строки ключ/значение ── */
+.info-row,.field-row,.card-field{display:flex;justify-content:space-between;gap:12px;padding:11px 0!important;border-bottom:1px solid var(--line)!important;font-size:14px}
+.info-row:last-child,.field-row:last-child,.card-field:last-child{border-bottom:0!important}
+.info-key,.field-row>span:first-child,.card-label{color:var(--ink2)!important;font-weight:500}
+.info-val,.field-row>span:last-child,.card-text{color:var(--ink)!important;font-weight:600;text-align:right}
+
+/* ── таблицы ── */
+.table-scroll{overflow-x:auto;margin:0 14px;border-radius:20px;background:var(--card)}
+.data-table{width:calc(100% - 28px);margin:6px 14px 14px;border-collapse:separate;border-spacing:0;background:var(--card);border-radius:20px;overflow:hidden;font-size:13.5px}
+.table-scroll .data-table{margin:0;width:100%}
+.data-table th{background:var(--ice)!important;color:var(--cobalt)!important;font-weight:600;font-size:12px;text-align:left;padding:10px 10px!important;border:0!important;white-space:nowrap}
+.data-table td{padding:11px 10px!important;border:0!important;border-top:1px solid var(--line)!important;vertical-align:top;color:var(--ink)}
+.data-table tr:hover td{background:#FAFBFE}
+.empty{padding:36px 20px;text-align:center;color:var(--ink3);font-size:14px;background:var(--card);border-radius:22px;margin:8px 14px}
+
+/* ── бейджи ── */
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:12px!important;font-weight:700!important;padding:4px 9px!important;border-radius:99px!important;border:0!important;white-space:nowrap}
+.badge-green{background:var(--ok-t)!important;color:var(--ok)!important}
+.badge-red{background:var(--bad-t)!important;color:var(--bad)!important}
+.badge-grey{background:var(--paper)!important;color:var(--ink2)!important}
+
+/* ── загрузка ── */
+.loading-wrap{padding:40px;text-align:center;color:var(--ink3)}
+.spinner{border-color:var(--ice)!important;border-top-color:var(--blue)!important}
+
+/* ── значки вместо смайликов ── */
+.gi{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;flex:none}
+.gi svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hub-card-icon .gi,.hub-icon .gi,.stat-chip-icon .gi,.module-icon .gi{width:22px;height:22px}
+
+/* ── нижняя навигация ── */
+.bottom-nav{position:fixed!important;left:12px!important;right:12px!important;bottom:calc(12px + var(--safe-b,0px))!important;height:66px!important;max-width:456px;margin:0 auto;
+  background:var(--navy)!important;border:0!important;border-radius:24px!important;box-shadow:0 18px 34px -14px rgba(6,17,107,.6)!important;padding:0 8px!important;
+  display:flex;align-items:center;justify-content:space-around;z-index:50}
+.nav-btn{color:#8C95C8!important;background:transparent!important;border:0!important;border-radius:16px!important;height:46px;padding:0 12px!important;
+  display:flex!important;flex-direction:row!important;align-items:center;gap:7px;font-size:13.5px!important;font-weight:600!important;cursor:pointer}
+.nav-btn span{display:none}
+.nav-btn.active{background:#fff!important;color:var(--navy)!important}
+.nav-btn.active span{display:inline}
+.nav-btn svg{stroke:currentColor!important}
+
+/* ═════════ ГЛАВНАЯ ═════════ */
+.h-top{display:flex;align-items:center;gap:12px;padding:18px 18px 4px}
+.h-top img{width:42px;height:auto;display:block}
+.h-org{font-size:12.5px;color:var(--ink2);font-weight:500;line-height:1.2}
+.h-org b{display:block;font-size:17px;color:var(--ink);font-weight:700}
+.h-bell{margin-left:auto;width:44px;height:44px;border-radius:14px;background:var(--card);display:grid;place-items:center;position:relative;border:0;color:var(--ink);cursor:pointer}
+.h-bell i{position:absolute;top:10px;right:11px;width:9px;height:9px;border-radius:50%;background:var(--bad);border:2px solid #fff;display:none}
+.h-bell.on i{display:block}
+.h-greet{padding:14px 18px 14px;font-size:27px;font-weight:700;letter-spacing:-.7px;line-height:1.15}
+.h-greet small{display:block;font-size:14px;color:var(--ink2);font-weight:400;letter-spacing:0;margin-top:5px}
+.bento{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px}
+.hero{grid-column:span 2;min-height:188px;padding:18px;color:#fff;position:relative;overflow:hidden;--cut:34px;cursor:pointer;
+  background:linear-gradient(135deg,var(--sky) 0%,var(--blue) 38%,var(--cobalt) 70%,var(--navy) 100%)}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(45deg,transparent 52%,rgba(255,255,255,.08) 52%,rgba(255,255,255,.08) 72%,transparent 72%)}
+.hero>*{position:relative}
+.hero small{font-size:13px;opacity:.85}
+.hero .v{font-size:56px;font-weight:700;letter-spacing:-2px;line-height:1;margin-top:10px}
+.hero .v span{font-size:22px;letter-spacing:0;opacity:.8;font-weight:600}
+.hero .prog{display:flex;gap:4px;margin-top:14px}
+.hero .prog i{flex:1;height:6px;border-radius:9px;background:rgba(255,255,255,.22)}
+.hero .prog i.on{background:#fff}.hero .prog i.bad{background:#FF9C9C}
+.hero .row{display:flex;justify-content:space-between;align-items:flex-end;margin-top:14px;gap:10px}
+.hero .row span{font-size:13px;opacity:.92}
+.hero .go{background:#fff;color:var(--cobalt);font-weight:700;font-size:14px;padding:12px 16px;border-radius:14px;display:flex;gap:6px;align-items:center;white-space:nowrap;border:0}
+.tile{background:var(--card);min-height:142px;padding:16px;border-radius:24px;display:flex;flex-direction:column;position:relative;cursor:pointer;border:0;text-align:left;color:var(--ink)}
+.tile .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ice);color:var(--cobalt)}
+.tile .ic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.tile b{margin-top:auto;font-size:16px;font-weight:700}
+.tile small{font-size:12.5px;color:var(--ink2);margin-top:2px}
+.num{position:absolute;right:14px;top:14px;font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;background:var(--paper);color:var(--ink2)}
+.num.r{background:var(--bad-t);color:var(--bad)}.num.a{background:var(--warn-t);color:var(--warn)}.num.g{background:var(--ok-t);color:var(--ok)}.num.b{background:var(--ice);color:var(--cobalt)}
+.h-sec{padding:24px 18px 10px;font-size:15px;font-weight:700}
+.mlist{margin:0 14px;background:var(--card);border-radius:24px;overflow:hidden}
+.mrow{display:flex;align-items:center;gap:14px;padding:13px 16px;border-top:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-bottom:0;text-align:left;color:var(--ink)}
+.mrow:first-child{border-top:0}
+.mrow .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--ice);color:var(--cobalt);flex:none}
+.mrow .ic svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.mrow b{display:block;font-size:15px;font-weight:600}.mrow small{font-size:12.5px;color:var(--ink2)}
+.mrow .chev{margin-left:auto;color:var(--ink3);font-size:20px}
+
+/* ═════════ ОБХОД ЗОН ═════════ */
+.rd-head{padding:4px 18px 12px}
+.rd-head h1{font-size:30px;font-weight:700;letter-spacing:-.8px;margin:0}
+.rd-head p{font-size:14px;color:var(--ink2);margin:4px 0 0}
+.seg{display:flex;background:var(--card);border-radius:16px;padding:4px;margin:0 14px 12px}
+.seg button{flex:1;height:42px;border:0;border-radius:12px;background:transparent;font-size:14px;font-weight:600;color:var(--ink2);cursor:pointer}
+.seg button.on{background:var(--navy);color:#fff}
+.rd-sum{display:flex;gap:8px;margin:0 14px 12px}
+.rd-sum div{flex:1;background:var(--card);border-radius:18px;padding:12px 14px}
+.rd-sum b{display:block;font-size:24px;font-weight:700;letter-spacing:-.5px}.rd-sum span{font-size:12px;color:var(--ink2)}
+.zc{background:var(--card);border-radius:22px;margin:0 14px 10px;padding:14px 16px;border:2px solid transparent;transition:border-color .15s}
+.zc.ok{border-color:#BFE8CD}.zc.bad{border-color:#F6B6B8;background:#FFF9F9}.zc.done{opacity:.72}
+.zc-top{display:flex;align-items:flex-start;gap:10px}
+.zc-top b{font-size:15.5px;font-weight:700;display:block}
+.zc-top small{font-size:12.5px;color:var(--ink2)}
+.zc-st{margin-left:auto;font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;background:var(--paper);color:var(--ink2);white-space:nowrap}
+.zc.ok .zc-st{background:var(--ok-t);color:var(--ok)}.zc.bad .zc-st{background:var(--bad-t);color:var(--bad)}
+.zc-in{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.zc-in.one{grid-template-columns:1fr}
+.zc-in label{position:relative;display:block}
+.zc-in input{width:100%;height:56px;border-radius:14px;border:1.5px solid var(--line);background:#FAFBFE;font-size:22px;font-weight:700;padding:16px 46px 0 14px;color:var(--ink);outline:none}
+.zc-in input:focus{border-color:var(--blue);background:#fff}
+.zc-in em{position:absolute;left:14px;top:7px;font-style:normal;font-size:11px;font-weight:600;color:var(--ink3)}
+.zc-in i{position:absolute;right:14px;top:20px;font-style:normal;font-size:15px;font-weight:600;color:var(--ink3)}
+.zc-last{margin-top:10px;font-size:12.5px;color:var(--ink2)}
+.rd-save{position:sticky;bottom:calc(90px + var(--safe-b,0px));margin:14px;z-index:5}
+.rd-save button{width:100%;height:60px;border:0;color:#fff;font-size:17px;font-weight:700;--cut:18px;cursor:pointer;
+  background:linear-gradient(135deg,var(--blue),var(--navy));box-shadow:0 14px 28px -14px rgba(6,17,107,.8)}
+.rd-save button:disabled{background:#B9C2DE;box-shadow:none}
+.rd-msg{margin:0 14px 12px;padding:14px 16px;border-radius:18px;font-size:14px;font-weight:600}
+.rd-msg.ok{background:var(--ok-t);color:var(--ok)}.rd-msg.bad{background:var(--bad-t);color:var(--bad)}
+.rd-msg button{margin-top:10px;width:100%;min-height:44px;border:0;border-radius:12px;background:var(--bad);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+
+/* ── экран входа ── */
+#auth-error{background:var(--paper)!important}
+.auth-error-title{color:var(--ink)!important}
+#splash{background:linear-gradient(160deg,var(--blue),var(--navy))!important}
+
+/* печать не трогаем */
+@media print{.bottom-nav,.screen-header,.hdr-simple{display:none!important}}
+
+/* счётчики-плитки в хабах (стиль жил только внутри раздела «Транспорт») */
+.tk-stat-row{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:6px 14px 4px}
+.stat-chip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 10px!important;text-align:center}
+.section{background:none!important;box-shadow:none!important}
+
+.section-row{display:flex;justify-content:space-between;align-items:baseline;padding:16px 18px 8px!important;background:none!important;border:0!important;margin:0!important}
+.section-row .section-title{padding:0!important}
+</style>
+<script>/* ═══════════════════════════════════════════════════════════
+   GDP · 1А-ФАРМ — оболочка: значки, главная, обход зон
+═══════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  /* ── 1. Значки (линейные SVG) ───────────────────────────── */
+  const P = {
+    print: '<path d="M6 9V3h12v6"/><rect x="6" y="14" width="12" height="7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>',
+    check: '<path d="m5 12 5 5 9-10"/>',
+    ok: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    warn: '<path d="M10.3 3.9 2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+    x: '<circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/>',
+    edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    list: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3M9 11h6M9 15h4"/>',
+    doc: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>',
+    docs: '<path d="M8 3h9l4 4v12H8z"/><path d="M16 3v5h5M4 7v14h12"/>',
+    siren: '<path d="M7 18v-6a5 5 0 0 1 10 0v6"/><path d="M5 21h14M12 3v1M4.2 6.2l.7.7M19.8 6.2l-.7.7"/>',
+    dot: '<circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/>',
+    bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    pin: '<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+    ruler: '<path d="M3 17 17 3l4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+    broom: '<path d="M19 3 11 11"/><path d="M11 11c-3 0-6 2-7 7l3 3c5-1 7-4 7-7z"/><path d="m7 15 2 2"/>',
+    flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/><path d="M7.5 15h9"/>',
+    tool: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+    save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7M8 21v-7h8v7"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+    users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.6-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/>',
+    factory: '<path d="M3 21V10l6 4V10l6 4V6l6 3v12z"/><path d="M7 17h2M12 17h2M17 17h2"/>',
+    stop: '<path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z"/><path d="M8 12h8"/>',
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>',
+    box: '<path d="m12 3 9 5v8l-9 5-9-5V8z"/><path d="m3 8 9 5 9-5M12 13v8"/>',
+    book: '<path d="M4 4h6a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z"/><path d="M20 4h-6a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h7z"/>',
+    chart: '<path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
+    target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    thermo: '<path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    hand: '<path d="m11 17 2 2a1 1 0 0 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 0 0 3-3l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1 1 0 1 1-3-3l2.8-2.8a5 5 0 0 1 6.4-.6l.5.3a3 3 0 0 0 2 .4H21v8M3 4h1a3 3 0 0 1 2 .7L8 6"/>',
+    shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>',
+    cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h8.5a2 2 0 0 0 2-1.6L22 7H6"/>',
+    door: '<path d="M14 3H5v18h9M14 3l6 2v16l-6 0M14 3v18"/><path d="M11 12h.01"/>',
+    map: '<path d="m9 4-6 2v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
+    wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/>',
+    fire: '<path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5.5 1-8.5z"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+    note: '<path d="M4 4h16v12l-4 4H4z"/><path d="M16 20v-4h4M8 9h8M8 13h5"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    rat: '<path d="M3 15c0-4 3-7 8-7 3 0 5 1 6.5 3L21 13l-3 1c-.5 2.5-3 4-6 4H6"/><circle cx="16" cy="11" r=".6"/><path d="M6 18c-2 0-3 1-3 2"/>',
+    store: '<path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9M9 20v-6h6v6"/>',
+    hospital: '<path d="M4 21V5h16v16"/><path d="M12 8v6M9 11h6M9 21v-3h6v3"/>',
+    building: '<path d="M3 21h18M5 21V10l7-5 7 5v11M10 21v-5h4v5"/>',
+    cap: '<path d="M22 9 12 4 2 9l10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    snow: '<path d="M12 2v20M4.9 4.9l14.2 14.2M2 12h20M4.9 19.1 19.1 4.9"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    truck: '<path d="M2 16V6h12v10M14 9h4l4 4v3h-8"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/>',
+    home: '<path d="M3 11 12 4l9 7v9H3z"/>',
+    arrows: '<path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/>',
+    route: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/>',
+  };
+  const svg = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}">${P[n] || P.dot}</svg>`;
+  window.gdpIcon = svg;
+
+  const EMOJI = {
+    '🖨': 'print', '✅': 'ok', '⚠': 'warn', '✏': 'edit', '📋': 'list', '🚨': 'siren', '🔴': 'dot', '📄': 'doc',
+    '⚡': 'bolt', '📌': 'pin', '🔶': 'warn', '📏': 'ruler', '↩': 'undo', '🧹': 'broom', '🧪': 'flask', '🛠': 'tool',
+    '🗑': 'trash', '💾': 'save', '🔍': 'search', '📨': 'mail', '👥': 'users', '🏭': 'factory', '⛔': 'stop', '🧑': 'user',
+    '🟢': 'dot', '🟡': 'dot', '🔒': 'lock', '🔄': 'refresh', '📦': 'box', '📒': 'book', '📑': 'docs', '📊': 'chart',
+    '💡': 'bulb', '🎯': 'target', '🌡': 'thermo', '➕': 'plus', '❌': 'x', '🤝': 'hand', '🛡': 'shield', '🛒': 'cart',
+    '🚫': 'stop', '🚪': 'door', '🗺': 'map', '🔧': 'wrench', '🔥': 'fire', '🔑': 'key', '📝': 'note', '📚': 'book',
+    '📆': 'cal', '📅': 'cal', '🐀': 'rat', '🏪': 'store', '🏥': 'hospital', '🏢': 'building', '🎓': 'cap', '🌐': 'globe',
+    '❄': 'snow', '⚙': 'gear', '🚛': 'truck', '🚚': 'truck', '🏠': 'home', '💊': 'flask',
+  };
+  const DOT_COLOR = { '🔴': 'var(--bad)', '🟢': 'var(--ok)', '🟡': '#E0A100', '✅': 'var(--ok)', '❌': 'var(--bad)', '⚠': 'var(--warn)', '🚨': 'var(--bad)', '⛔': 'var(--bad)' };
+  const RE = new RegExp('(' + Object.keys(EMOJI).map(k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')\\uFE0F?', 'gu');
+  const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'TITLE', 'SVG', 'svg']);
+
+  function iconize(root) {
+    if (!root || root.nodeType !== 1) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: n => (RE.test(n.nodeValue) && (RE.lastIndex = 0, true) && !SKIP.has(n.parentNode?.nodeName)) ? 1 : 2,
+    });
+    const nodes = []; let n; while ((n = walker.nextNode())) nodes.push(n);
+    for (const t of nodes) {
+      const parent = t.parentNode; if (!parent) continue;
+      if (parent.nodeName === 'OPTION' || parent.closest?.('select')) { t.nodeValue = t.nodeValue.replace(RE, '').trim(); continue; }
+      const frag = document.createDocumentFragment(); let last = 0; const s = t.nodeValue; RE.lastIndex = 0; let m;
+      while ((m = RE.exec(s))) {
+        if (m.index > last) frag.appendChild(document.createTextNode(s.slice(last, m.index)));
+        const span = document.createElement('span'); span.className = 'gi';
+        const c = DOT_COLOR[m[1]]; if (c) span.style.color = c;
+        span.innerHTML = svg(EMOJI[m[1]]); frag.appendChild(span); last = m.index + m[0].length;
+      }
+      if (last < s.length) frag.appendChild(document.createTextNode(s.slice(last)));
+      parent.replaceChild(frag, t);
+    }
+  }
+  window.gdpIconize = iconize;
+  let pending = false; const queue = new Set();
+  const mo = new MutationObserver(muts => {
+    for (const m of muts) for (const node of m.addedNodes) if (node.nodeType === 1) queue.add(node); else if (node.nodeType === 3 && node.parentNode) queue.add(node.parentNode);
+    if (!pending) { pending = true; requestAnimationFrame(() => { pending = false; queue.forEach(iconize); queue.clear(); }); }
+  });
+  document.addEventListener('DOMContentLoaded', () => { iconize(document.body); mo.observe(document.body, { childList: true, subtree: true, characterData: false }); });
+
+  /* ── 2. Главная ─────────────────────────────────────────── */
+  const ORG = () => window.__gdpOrgId;
+  const todayISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  const nowTime = () => new Date().toTimeString().slice(0, 5);
+  const shiftOf = t => (t && t.slice(0, 2) < '14') ? 'am' : 'pm';
+  const fmtNum = v => (v === null || v === undefined || v === '') ? '—' : String(v).replace('.', ',');
+  const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : (m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c); };
+
+  async function q(p) { try { const r = await p; return r.error ? { data: null, count: null } : r; } catch { return { data: null, count: null }; } }
+
+  window.loadHomeStats = async function () {
+    const sb = window.sb; if (!sb || !ORG()) return;
+    const d = todayISO();
+    const in14 = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+    const [zones, logs, capaOver, capaOpen, calib, quar, trips, docs] = await Promise.all([
+      q(sb.from('storage_zones').select('id,zone_name,temp_min,temp_max').eq('org_id', ORG()).eq('is_active', true)),
+      q(sb.from('temp_humidity_log').select('zone_id,zone_name,temperature,humidity,record_time,temp_in_range').eq('org_id', ORG()).eq('record_date', d).order('record_time', { ascending: false })),
+      q(sb.from('capa_plans').select('id', { count: 'exact', head: true }).eq('org_id', ORG()).eq('status', 'overdue')),
+      q(sb.from('capa_plans').select('id', { count: 'exact', head: true }).eq('org_id', ORG()).in('status', ['open', 'in_progress', 'overdue'])),
+      q(sb.from('calibration_registry').select('id,next_calibration_date,status').eq('org_id', ORG()).lte('next_calibration_date', in14)),
+      q(sb.from('quarantine').select('id', { count: 'exact', head: true }).eq('org_id', ORG()).in('status', ['active', 'quarantine', 'open', 'placed'])),
+      q(sb.from('transport_logs').select('id', { count: 'exact', head: true }).eq('org_id', ORG()).eq('trip_date', d)),
+      q(sb.from('documents').select('id', { count: 'exact', head: true }).eq('org_id', ORG())),
+    ]);
+    const Z = zones.data || [], L = logs.data || [];
+    const shift = shiftOf(nowTime());
+    const doneIds = new Set(L.filter(r => shiftOf(r.record_time) === shift).map(r => r.zone_id));
+    const badToday = L.filter(r => r.temp_in_range === false).length;
+    const last = L[0];
+
+    // герой: последний замер + прогресс обхода
+    const hero = document.getElementById('h-hero');
+    if (hero) {
+      const done = Z.filter(z => doneIds.has(z.id)).length;
+      hero.querySelector('[data-k=sub]').textContent = last ? `${last.zone_name} · замер в ${last.record_time.slice(0, 5)}` : 'Сегодня замеров ещё не было';
+      hero.querySelector('[data-k=v]').innerHTML = last ? `${fmtNum(last.temperature)}<span> °C</span>` : `${done}<span> из ${Z.length} зон</span>`;
+      hero.querySelector('[data-k=prog]').innerHTML = Z.map(z => {
+        const r = L.find(x => x.zone_id === z.id && shiftOf(x.record_time) === shift);
+        return `<i class="${r ? (r.temp_in_range === false ? 'bad' : 'on') : ''}"></i>`;
+      }).join('');
+      hero.querySelector('[data-k=row]').textContent = Z.length
+        ? `${shift === 'am' ? 'Утренний' : 'Вечерний'} обход: ${done} из ${Z.length}${badToday ? ` · вне нормы: ${badToday}` : ''}`
+        : 'Добавьте зоны хранения в разделе «Склад»';
+      hero.querySelector('[data-k=go]').innerHTML = done >= Z.length && Z.length ? `${svg('check')}Обход готов` : `${svg('plus')}Обход`;
+    }
+    const set = (id, num, cls, sub) => {
+      const el = document.getElementById(id); if (!el) return;
+      const n = el.querySelector('.num'); if (num === null || num === undefined || num === 0) { n.style.display = 'none'; } else { n.style.display = ''; n.textContent = num; n.className = 'num ' + cls; }
+      if (sub) el.querySelector('small').textContent = sub;
+    };
+    const over = capaOver.count || 0, open = capaOpen.count || 0;
+    set('t-quality', over || open, over ? 'r' : 'b', over ? `CAPA ${plural(over, 'просрочено', 'просрочено', 'просрочено')}` : (open ? 'CAPA в работе' : 'Нет открытых CAPA'));
+    const C = calib.data || []; const cExp = C.filter(c => c.next_calibration_date < d).length;
+    set('t-equip', C.length, cExp ? 'r' : 'a', C.length ? (cExp ? `Поверка просрочена` : `Поверка в ближайшие 14 дней`) : 'Поверки в порядке');
+    set('t-recv', quar.count, 'b', quar.count ? `${plural(quar.count, 'Партия', 'Партии', 'Партий')} в карантине` : 'Карантин пуст');
+    set('t-trans', trips.count, 'g', trips.count ? `${plural(trips.count, 'Рейс', 'Рейса', 'Рейсов')} сегодня` : 'Рейсов сегодня нет');
+    const bell = document.getElementById('h-bell'); if (bell) bell.classList.toggle('on', !!(over || cExp || badToday));
+    const sub = document.getElementById('welcome-org');
+    if (sub) {
+      const tasks = (Z.length - Z.filter(z => doneIds.has(z.id)).length > 0 ? 1 : 0) + (over ? 1 : 0) + (cExp ? 1 : 0);
+      const wd = new Date().toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' });
+      sub.textContent = `${wd[0].toUpperCase() + wd.slice(1)} · ${tasks ? `${tasks} ${plural(tasks, 'дело', 'дела', 'дел')} на сегодня` : 'всё в порядке'}`;
+    }
+    const dc = document.getElementById('m-docs-sub'); if (dc && docs.count) dc.textContent = `${docs.count} ${plural(docs.count, 'документ', 'документа', 'документов')}`;
+  };
+
+  /* ── 3. Обход зон ───────────────────────────────────────── */
+  let RD = { shift: 'am', zones: [], logs: [], fridges: [] };
+  const isFridge = z => z.zone_type === 'thermo' || z.zone_type === 'thermo_8' || z.zone_type === 'freezer' || /холодил/i.test(z.zone_name || '');
+  const hasHum = z => z.hum_min !== null && z.hum_min !== undefined || z.hum_max !== null && z.hum_max !== undefined;
+
+  window.goRound = async function () {
+    window.setScreen('round', `<div class="screen-header"><button class="btn-back" onclick="goHome()">← Главная</button></div>
+      <div class="rd-head"><h1>Обход зон</h1><p>Загрузка…</p></div>`);
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.id === 'nav-round'));
+    RD.shift = shiftOf(nowTime());
+    const sb = window.sb, d = todayISO();
+    const [z, l, f] = await Promise.all([
+      q(sb.from('storage_zones').select('*').eq('org_id', ORG()).eq('is_active', true).order('zone_name')),
+      q(sb.from('temp_humidity_log').select('*').eq('org_id', ORG()).eq('record_date', d).order('record_time', { ascending: false })),
+      q(sb.from('cold_equipment').select('*').eq('org_id', ORG()).eq('is_active', true)),
+    ]);
+    // складские зоны сначала, холодильники в конце
+    RD.zones = (z.data || []).sort((a, b) => (isFridge(a) - isFridge(b)) || a.zone_name.localeCompare(b.zone_name, 'ru'));
+    RD.logs = l.data || []; RD.fridges = f.data || [];
+    renderRound();
+  };
+
+  function renderRound(msg) {
+    const d = new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+    const inShift = r => shiftOf(r.record_time) === RD.shift;
+    const doneCount = RD.zones.filter(z => RD.logs.some(r => r.zone_id === z.id && inShift(r))).length;
+    const bad = RD.logs.filter(r => inShift(r) && r.temp_in_range === false).length;
+    const cards = RD.zones.map(z => {
+      const rec = RD.logs.find(r => r.zone_id === z.id && inShift(r));
+      const norm = `${fmtNum(z.temp_min)}…${fmtNum(z.temp_max)} °C${hasHum(z) ? ` · ${fmtNum(z.hum_min)}–${fmtNum(z.hum_max)} %` : ''}`;
+      if (rec) {
+        return `<div class="zc done ${rec.temp_in_range === false ? 'bad' : 'ok'}"><div class="zc-top"><div><b>${esc(z.zone_name)}</b><small>Норма ${norm}</small></div>
+          <span class="zc-st">${rec.temp_in_range === false ? 'вне нормы' : 'записано'}</span></div>
+          <div class="zc-last">${fmtNum(rec.temperature)} °C${rec.humidity !== null ? ` · ${fmtNum(rec.humidity)} %` : ''} в ${rec.record_time.slice(0, 5)} · ${esc(rec.recorded_by_name || '')}</div></div>`;
+      }
+      return `<div class="zc" data-z="${z.id}"><div class="zc-top"><div><b>${esc(z.zone_name)}</b><small>Норма ${norm}</small></div><span class="zc-st">не записано</span></div>
+        <div class="zc-in ${hasHum(z) ? '' : 'one'}">
+          <label><em>Температура</em><input inputmode="decimal" data-f="t" placeholder="—" oninput="gdpRoundCheck(this)"><i>°C</i></label>
+          ${hasHum(z) ? `<label><em>Влажность</em><input inputmode="decimal" data-f="h" placeholder="—" oninput="gdpRoundCheck(this)"><i>%</i></label>` : ''}
+        </div></div>`;
+    }).join('');
+    const left = RD.zones.length - doneCount;
+    window.setScreen('round', `
+      <div class="screen-header"><button class="btn-back" onclick="goHome()">← Главная</button></div>
+      <div class="rd-head"><h1>Обход зон</h1><p>${d} · Ф-СД-06${RD.fridges.length ? ' и Ф-СД-02' : ''} · ${esc(window.__gdpStaffName || '')}</p></div>
+      <div class="seg"><button class="${RD.shift === 'am' ? 'on' : ''}" onclick="gdpRoundShift('am')">Утро</button><button class="${RD.shift === 'pm' ? 'on' : ''}" onclick="gdpRoundShift('pm')">Вечер</button></div>
+      <div class="rd-sum"><div><b>${doneCount}/${RD.zones.length}</b><span>зон записано</span></div><div><b style="color:${bad ? 'var(--bad)' : 'var(--ok)'}">${bad}</b><span>вне нормы</span></div></div>
+      ${msg || ''}
+      ${RD.zones.length ? cards : `<div class="empty">Нет зон хранения. Добавьте их в «Склад» → «Термокартирование».</div>`}
+      ${left ? `<div class="rd-save"><button class="cut" id="rd-save" onclick="gdpRoundSave()" disabled>Сохранить обход</button></div>` : ''}`);
+    if (msg) { window.scrollTo(0, 0); document.getElementById('round')?.scrollTo?.(0, 0); }
+  }
+
+  window.gdpRoundShift = s => { RD.shift = s; renderRound(); };
+
+  const parse = v => { if (v === undefined || v === null) return NaN; const s = String(v).replace(',', '.').trim(); return s === '' ? NaN : Number(s); };
+  window.gdpRoundCheck = function (inp) {
+    const card = inp.closest('.zc'); const z = RD.zones.find(x => x.id === card.dataset.z);
+    const t = parse(card.querySelector('[data-f=t]')?.value), h = parse(card.querySelector('[data-f=h]')?.value);
+    const st = card.querySelector('.zc-st');
+    if (isNaN(t)) { card.classList.remove('ok', 'bad'); st.textContent = 'не записано'; }
+    else {
+      const tOk = (z.temp_min === null || t >= z.temp_min) && (z.temp_max === null || t <= z.temp_max);
+      const hOk = isNaN(h) || ((z.hum_min === null || h >= z.hum_min) && (z.hum_max === null || h <= z.hum_max));
+      card.classList.toggle('ok', tOk && hOk); card.classList.toggle('bad', !(tOk && hOk));
+      st.textContent = tOk && hOk ? 'в норме' : (!tOk ? 'температура вне нормы' : 'влажность вне нормы');
+    }
+    const any = [...document.querySelectorAll('#round .zc[data-z] [data-f=t]')].some(i => !isNaN(parse(i.value)));
+    const btn = document.getElementById('rd-save'); if (btn) btn.disabled = !any;
+  };
+
+  window.gdpRoundSave = async function () {
+    const btn = document.getElementById('rd-save'); if (btn) { btn.disabled = true; btn.textContent = 'Сохраняю…'; }
+    const d = todayISO(), time = RD.shift === shiftOf(nowTime()) ? nowTime() : (RD.shift === 'am' ? '09:00' : '17:00');
+    const rows = [], fridgeRows = [], badList = [];
+    document.querySelectorAll('#round .zc[data-z]').forEach(card => {
+      const z = RD.zones.find(x => x.id === card.dataset.z);
+      const t = parse(card.querySelector('[data-f=t]')?.value); if (isNaN(t)) return;
+      const h = parse(card.querySelector('[data-f=h]')?.value);
+      const tOk = (z.temp_min === null || t >= z.temp_min) && (z.temp_max === null || t <= z.temp_max);
+      const hOk = isNaN(h) || ((z.hum_min === null || h >= z.hum_min) && (z.hum_max === null || h <= z.hum_max));
+      rows.push({
+        org_id: ORG(), record_date: d, record_time: time, zone_id: z.id, zone_name: z.zone_name,
+        temperature: t, temp_min: z.temp_min, temp_max: z.temp_max, humidity: isNaN(h) ? null : h, hum_min: z.hum_min, hum_max: z.hum_max,
+        temp_in_range: tOk && hOk, notes: (tOk && hOk) ? null : 'Отклонение при обходе',
+        recorded_by: window.__gdpStaffId, recorded_by_name: window.__gdpStaffName,
+      });
+      if (isFridge(z)) {
+        const eq = RD.fridges.find(f => f.name === z.zone_name) || RD.fridges.find(f => Number(f.temp_min) === Number(z.temp_min) && Number(f.temp_max) === Number(z.temp_max));
+        if (eq) fridgeRows.push({
+          org_id: ORG(), record_date: d, record_time: time, equipment_id: eq.id, equipment_name: eq.name, cold_zone: eq.cold_zone,
+          temperature: t, temp_min: eq.temp_min, temp_max: eq.temp_max, temp_in_range: tOk, notes: null,
+          recorded_by: window.__gdpStaffId, recorded_by_name: window.__gdpStaffName,
+        });
+        if (!tOk && eq) badList.push({ z, t, eq });
+      } else if (!(tOk && hOk)) badList.push({ z, t });
+    });
+    if (!rows.length) { renderRound(); return; }
+    const safe = async p => { try { const r = await p; return r.error ? r.error.message || 'error' : null; } catch (e) { return e.message || 'error'; } };
+    const e1 = await safe(window.sb.from('temp_humidity_log').insert(rows));
+    const e2 = (!e1 && fridgeRows.length) ? await safe(window.sb.from('fridge_temp_log').insert(fridgeRows)) : null;
+    if (e1) {
+      console.error('[GDP] round save', e1);
+      renderRound(`<div class="rd-msg bad">Не удалось сохранить. Проверьте интернет и попробуйте ещё раз.</div>`); return;
+    }
+    const lr = await q(window.sb.from('temp_humidity_log').select('*').eq('org_id', ORG()).eq('record_date', d).order('record_time', { ascending: false }));
+    RD.logs = lr.data || RD.logs;
+    let msg = `<div class="rd-msg ok">Сохранено: ${rows.length} ${plural(rows.length, 'зона', 'зоны', 'зон')}${fridgeRows.length ? `, в журнал холодильников — ${fridgeRows.length}` : ''}.${e2 ? ' Журнал холодильников не обновился: ' + esc(e2) : ''}</div>`;
+    if (badList.length) {
+      const f = badList.find(b => b.eq);
+      msg += `<div class="rd-msg bad">Вне нормы: ${badList.map(b => esc(b.z.zone_name) + ' (' + fmtNum(b.t) + ' °C)').join(', ')}.
+        ${f ? `<button onclick="openModule('warehouse');setTimeout(()=>goFridgeFailNew('${f.eq.id}','${esc(f.eq.name)}','${f.eq.cold_zone}',${f.t},${f.eq.temp_min},${f.eq.temp_max}),300)">Зарегистрировать сбой холодильника</button>`
+          : `<button onclick="openModule('quality')">Зарегистрировать отклонение</button>`}</div>`;
+    }
+    renderRound(msg);
+    window.loadHomeStats && window.loadHomeStats();
+  };
+
+  /* ── 4. alert() в Telegram заблокирован — показываем сообщение в приложении ── */
+  const nativeAlert = window.alert;
+  window.alert = function (m) {
+    try {
+      if (window.Telegram?.WebApp?.initData && window.Telegram.WebApp.showAlert) { window.Telegram.WebApp.showAlert(String(m)); return; }
+    } catch (e) {}
+    try { nativeAlert.call(window, m); } catch (e) { window.showError && window.showError(String(m)); }
+  };
+})();
+</script>
 </head>
 <body>
 
@@ -14507,186 +15051,40 @@ html, body {
 
 <!-- ═══════════════════ ГЛАВНЫЙ ЭКРАН ═══════════════════ -->
 <div id="home" class="screen active">
-  <!-- Хедер -->
-  <div class="hdr">
-    <div class="hdr-logo">G</div>
-    <div style="flex:1">
-      <div class="hdr-title" id="home-title">GDP · 1А-ФАРМ</div>
-      <div class="hdr-role" id="home-role">Загрузка…</div>
-    </div>
-    <button class="hdr-action" onclick="show('notifications')">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-      </svg>
-    </button>
+  <div class="h-top">
+    <img src="data:image/png;base64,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" alt="1А-ФАРМ">
+    <div class="h-org">GDP<b id="home-title">1А-ФАРМ</b></div>
+    <button class="h-bell" id="h-bell" onclick="show('notifications')" aria-label="Уведомления"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10 21h4"/></svg><i></i></button>
   </div>
-
-  <!-- Приветствие -->
-  <div class="welcome-block">
-    <div class="welcome-name" id="welcome-name">Добро пожаловать</div>
-    <div class="welcome-org" id="welcome-org">GDP · Дистрибуция</div>
-    <div class="welcome-stats" id="welcome-stats">
-      <div class="welcome-stat">
-        <div class="welcome-stat-num" id="ws-docs">—</div>
-        <div class="welcome-stat-label">Документов</div>
-      </div>
-      <div class="welcome-stat">
-        <div class="welcome-stat-num" id="ws-tasks">—</div>
-        <div class="welcome-stat-label">Задач CAPA</div>
-      </div>
-      <div class="welcome-stat">
-        <div class="welcome-stat-num" id="ws-alerts">—</div>
-        <div class="welcome-stat-label">Алертов</div>
-      </div>
+  <div class="h-greet"><span id="welcome-name">Добро пожаловать</span><small id="welcome-org">Загрузка…</small></div>
+  <div class="bento">
+    <div class="hero cut" id="h-hero" onclick="goRound()">
+      <small data-k="sub">Загрузка…</small>
+      <div class="v" data-k="v">—</div>
+      <div class="prog" data-k="prog"></div>
+      <div class="row"><span data-k="row"></span><button class="go" data-k="go"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>Обход</button></div>
     </div>
+    <button class="tile" id="t-quality" onclick="openModule('quality')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg></span><span class="num" style="display:none"></span><b>Качество</b><small>CAPA и отклонения</small></button>
+    <button class="tile" id="t-equip" onclick="openModule('equipment')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg></span><span class="num" style="display:none"></span><b>Оборудование</b><small>Поверка и ТО</small></button>
+    <button class="tile" id="t-recv" onclick="openModule('receiving')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4"/></svg></span><span class="num" style="display:none"></span><b>Приёмка</b><small>Партии и карантин</small></button>
+    <button class="tile" id="t-trans" onclick="openModule('transport')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16V6h12v10M14 9h4l4 4v3h-8"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/></svg></span><span class="num" style="display:none"></span><b>Транспорт</b><small>Рейсы и санобработка</small></button>
   </div>
-
-  <!-- Алерты -->
-  <div id="home-alerts"></div>
-
-  <!-- Сетка модулей -->
-  <div class="module-grid">
-
-    <!-- 1. Документация -->
-    <button class="module-card" onclick="openModule('documents')">
-      <div class="module-icon mc-indigo">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4F46E5"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-          <polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/>
-          <line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
-        </svg>
-      </div>
-      <div class="module-num">01</div>
-      <div class="module-title">Документация</div>
-      <div class="module-sub">СОП · Регламенты</div>
-    </button>
-
-    <!-- 2. Персонал -->
-    <button class="module-card" onclick="openModule('personnel')">
-      <div class="module-icon mc-cyan">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#06B6D4"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-          <circle cx="9" cy="7" r="4"/>
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-        </svg>
-      </div>
-      <div class="module-num">02</div>
-      <div class="module-title">Персонал</div>
-      <div class="module-sub">Обучение · Допуски</div>
-    </button>
-
-    <!-- 3. Склад -->
-    <button class="module-card" onclick="openModule('warehouse')">
-      <div class="module-icon mc-green">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10B981"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="2" y="7" width="20" height="14" rx="2"/>
-          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>
-          <path d="M2 7l10-5 10 5"/>
-        </svg>
-      </div>
-      <div class="module-num">03</div>
-      <div class="module-title">Склад</div>
-      <div class="module-sub">Зоны · Условия</div>
-    </button>
-
-    <!-- 4. Транспорт -->
-    <button class="module-card" onclick="openModule('transport')">
-      <div class="module-icon mc-amber">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#D97706"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <rect x="1" y="3" width="15" height="13" rx="1"/>
-          <path d="M16 8h4l3 5v3h-7V8z"/>
-          <circle cx="5.5" cy="18.5" r="2.5"/>
-          <circle cx="18.5" cy="18.5" r="2.5"/>
-        </svg>
-      </div>
-      <div class="module-num">04</div>
-      <div class="module-title">Транспорт</div>
-      <div class="module-sub">Доставка · ТС</div>
-    </button>
-
-    <!-- 5. Контрагенты -->
-    <button class="module-card" onclick="openModule('contractors')">
-      <div class="module-icon mc-pink">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#EC4899"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-          <polyline points="9 22 9 12 15 12 15 22"/>
-        </svg>
-      </div>
-      <div class="module-num">05</div>
-      <div class="module-title">Контрагенты</div>
-      <div class="module-sub">Поставщики · Клиенты</div>
-    </button>
-
-    <!-- 6. Приёмка / Отгрузка -->
-    <button class="module-card" onclick="openModule('receiving')">
-      <div class="module-icon mc-violet">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#8B5CF6"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="8 7 12 3 16 7"/>
-          <line x1="12" y1="3" x2="12" y2="13"/>
-          <polyline points="8 17 12 21 16 17"/>
-          <line x1="12" y1="21" x2="12" y2="11"/>
-        </svg>
-      </div>
-      <div class="module-num">06</div>
-      <div class="module-title">Приёмка / Отгрузка</div>
-      <div class="module-sub">Контроль партий</div>
-    </button>
-
-    <!-- 7. Возвраты -->
-    <button class="module-card" onclick="openModule('returns')">
-      <div class="module-icon mc-teal">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14B8A6"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="1 4 1 10 7 10"/>
-          <path d="M3.51 15a9 9 0 1 0 .49-3.51"/>
-        </svg>
-      </div>
-      <div class="module-num">07</div>
-      <div class="module-title">Возвраты</div>
-      <div class="module-sub">Рекламации · Утилизация</div>
-    </button>
-
-    <!-- 8. Качество -->
-    <button class="module-card" onclick="openModule('quality')">
-      <div class="module-icon mc-orange">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F97316"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-        </svg>
-      </div>
-      <div class="module-num">08</div>
-      <div class="module-title">Качество</div>
-      <div class="module-sub">CAPA · Риски · Аудит</div>
-      <div class="module-badge" id="badge-quality" style="display:none">!</div>
-    </button>
-
-    <!-- 9. Оборудование -->
-    <button class="module-card" onclick="openModule('equipment')">
-      <div class="module-icon mc-rose">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F43F5E"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.07 4.93l-1.41 1.41M4.93 19.07l-1.41 1.41M2 12H4M20 12h2M4.93 4.93l1.41 1.41M19.07 19.07l-1.41-1.41M12 2v2M12 20v2"/>
-        </svg>
-      </div>
-      <div class="module-num">09</div>
-      <div class="module-title">Оборудование</div>
-      <div class="module-sub">ППР · Калибровка</div>
-      <div class="module-badge" id="badge-equipment" style="display:none">!</div>
-    </button>
-
-  </div><!-- /module-grid -->
-
-  <div style="height:16px"></div>
+  <div class="h-sec">Все разделы</div>
+  <div class="mlist">
+      <button class="mrow" onclick="openModule('warehouse')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9M9 20v-6h6v6"/></svg></span><span><b>Склад и хранение</b><small>Журналы Т°, холодильники, уборка</small></span><span class="chev">›</span></button>
+      <button class="mrow" onclick="openModule('receiving')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 4 3 8M7 4l4 4M17 20V4M17 20l-4-4M17 20l4-4"/></svg></span><span><b>Приёмка и отгрузка</b><small>Партии, карантин</small></span><span class="chev">›</span></button>
+      <button class="mrow" onclick="openModule('transport')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16V6h12v10M14 9h4l4 4v3h-8"/><circle cx="6.5" cy="17.5" r="2"/><circle cx="17.5" cy="17.5" r="2"/></svg></span><span><b>Транспорт</b><small>Рейсы, санобработка ТС</small></span><span class="chev">›</span></button>
+      <button class="mrow" onclick="openModule('returns')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg></span><span><b>Возвраты</b><small>Возвраты, отзывы, уничтожение</small></span><span class="chev">›</span></button>
+      <button class="mrow" onclick="openModule('quality')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg></span><span><b>Качество</b><small>Отклонения, CAPA, риски</small></span><span class="chev">›</span></button>
+      <button class="mrow" onclick="openModule('equipment')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></span><span><b>Оборудование</b><small>Реестр, ТО, поверка</small></span><span class="chev">›</span></button>
+      <button class="mrow" onclick="openModule('documents')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></span><span><b>Документация</b><small id="m-docs-sub">СОП, копии, изменения</small></span><span class="chev">›</span></button>
+      <button class="mrow" onclick="openModule('personnel')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.6-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg></span><span><b>Персонал</b><small>Обучение, медосмотры, допуски</small></span><span class="chev">›</span></button>
+      <button class="mrow" onclick="openModule('contractors')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M10 21v-5h4v5"/></svg></span><span><b>Контрагенты</b><small>Поставщики, клиенты, оценка</small></span><span class="chev">›</span></button>
+  </div>
+  <div style="height:8px"></div>
+  <span id="home-role" hidden></span>
+  <span id="badge-quality" hidden></span><span id="badge-equipment" hidden></span>
+  <span id="ws-docs" hidden></span><span id="ws-tasks" hidden></span><span id="ws-alerts" hidden></span>
 </div><!-- /home -->
 
 <!-- ═══════════════════ УВЕДОМЛЕНИЯ ═══════════════════ -->
@@ -14720,42 +15118,14 @@ html, body {
 <div id="module-returns"></div>
 <div id="module-quality"></div>
 <div id="module-equipment"></div>
+<div id="dyn-screens"></div>
 
 <!-- ═══════════════════ BOTTOM NAV ═══════════════════ -->
 <nav class="bottom-nav">
-  <button class="nav-btn active" id="nav-home" onclick="navTo('home')">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-    </svg>
-    Главная
-  </button>
-
-  <button class="nav-btn" id="nav-quality" onclick="openModule('quality')">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-    </svg>
-    Качество
-  </button>
-
-  <button class="nav-btn" id="nav-warehouse" onclick="openModule('warehouse')">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="2" y="7" width="20" height="14" rx="2"/>
-      <path d="M2 7l10-5 10 5"/>
-    </svg>
-    Склад
-  </button>
-
-  <button class="nav-btn" id="nav-docs" onclick="openModule('documents')">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-      <polyline points="14 2 14 8 20 8"/>
-    </svg>
-    Документы
-  </button>
+  <button class="nav-btn active" id="nav-home" onclick="navTo('home');loadHomeStats()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 4l9 7v9H3z"/></svg><span>Главная</span></button>
+  <button class="nav-btn" id="nav-round" onclick="goRound()"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V4a2 2 0 1 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg><span>Обход</span></button>
+  <button class="nav-btn" id="nav-quality" onclick="openModule('quality')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg><span>Качество</span></button>
+  <button class="nav-btn" id="nav-docs" onclick="openModule('documents')"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Документы</span></button>
 </nav>
 
 <!-- ═══════════════════ СКРИПТЫ ═══════════════════ -->
@@ -14771,9 +15141,9 @@ const SUPABASE_ANON_KEY = 'sb_publishable_bUipTDoG5TBBxWLjQZGMeA_lpWGgw-d';
    КАРТА МОДУЛЕЙ
 ════════════════════════════════════════════════════ */
 const MODULE_MAP = {
-  documents:   { container: 'module-documents',   hub: 'documents-hub',   init: () => typeof initDocumentsHub   === 'function' && initDocumentsHub(),   apply: () => typeof applyDocuments   === 'function' && applyDocuments(document.getElementById('module-documents'))   },
-  personnel:   { container: 'module-personnel',   hub: 'personnel-hub',   init: () => typeof initPersonnelHub   === 'function' && initPersonnelHub(),   apply: () => typeof applyPersonnel   === 'function' && applyPersonnel(document.getElementById('module-personnel'))   },
-  warehouse:   { container: 'module-warehouse',   hub: 'warehouse-hub',   init: () => typeof initWarehouseHub   === 'function' && initWarehouseHub(),   apply: () => typeof applyWarehouse   === 'function' && applyWarehouse(document.getElementById('module-warehouse'))   },
+  documents:   { container: 'module-documents',   hub: 'screen-documents',   init: () => goDocuments(),   apply: () => typeof applyDocuments   === 'function' && applyDocuments(document.getElementById('module-documents'))   },
+  personnel:   { container: 'module-personnel',   hub: 'personnel-hub',   init: () => goPersonnel(),   apply: () => typeof applyPersonnel   === 'function' && applyPersonnel(document.getElementById('module-personnel'))   },
+  warehouse:   { container: 'module-warehouse',   hub: 'warehouse-hub',   init: () => goWarehouse(),   apply: () => typeof applyWarehouse   === 'function' && applyWarehouse(document.getElementById('module-warehouse'))   },
   transport:   { container: 'module-transport',   hub: 'transport-hub',   init: () => typeof initTransportHub   === 'function' && initTransportHub(),   apply: () => typeof applyTransport   === 'function' && applyTransport(document.getElementById('module-transport'))   },
   contractors: { container: 'module-contractors', hub: 'contractors-hub', init: () => typeof initContractorsHub === 'function' && initContractorsHub(), apply: () => typeof applyContractors === 'function' && applyContractors(document.getElementById('module-contractors')) },
   receiving:   { container: 'module-receiving',   hub: 'receiving-hub',   init: () => typeof initReceivingHub   === 'function' && initReceivingHub(),   apply: () => typeof applyReceiving   === 'function' && applyReceiving(document.getElementById('module-receiving'))   },
@@ -14796,7 +15166,7 @@ async function initApp() {
   if (tg) {
     tg.ready();
     tg.expand();
-    tg.setHeaderColor('#4F46E5');
+    tg.setHeaderColor('#2F55E4');
   }
 
   try {
@@ -14835,7 +15205,7 @@ async function initApp() {
 
     // Обновляем UI
     document.getElementById('splash-org').textContent   = window.__gdpOrgName;
-    document.getElementById('home-title').textContent   = 'GDP · ' + window.__gdpOrgName;
+    document.getElementById('home-title').textContent   = window.__gdpOrgName;
     document.getElementById('home-role').textContent    = roleLabel(staff.role);
     document.getElementById('welcome-name').textContent = 'Привет, ' + (staff.first_name || staff.full_name.split(' ')[1] || staff.full_name);
     document.getElementById('welcome-org').textContent  = window.__gdpOrgName + ' · GDP';
@@ -14859,7 +15229,7 @@ async function initApp() {
 /* ════════════════════════════════════════════════════
    СТАТИСТИКА ГЛАВНОГО ЭКРАНА
 ════════════════════════════════════════════════════ */
-async function loadHomeStats() {
+async function _legacyLoadHomeStats() {
   try {
     const today = new Date().toISOString().split('T')[0];
 
@@ -15055,10 +15425,37 @@ window.loadingHtml = (txt = 'Загрузка…') => `
       style="animation:spin 1s linear infinite">
       <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
     </svg>${window.esc(txt)}</div>`;
-window.showError = (id, msg) => {
-  const el = document.getElementById(id);
-  if (el) el.innerHTML = `<div style="padding:20px 16px;color:#EF4444;font-size:13px">⚠ ${window.esc(msg)}</div>`;
+/* ════════════════════════════════════════════════════
+   СЛОЙ СОВМЕСТИМОСТИ МОДУЛЕЙ
+   Разделы 1–3 рисуют экраны через setScreen(id, html) и goHome(),
+   разделы 4–9 — через свои контейнеры. Здесь общие функции для всех.
+════════════════════════════════════════════════════ */
+// Показ ошибки: showError(containerId, msg) или showError(msg)
+window.showError = (a, b) => {
+  const hasTarget = b !== undefined && document.getElementById(a);
+  const msg = hasTarget ? b : (b !== undefined ? b : a);
+  const html = `<div class="gdp-error" style="padding:16px;margin:12px 16px;border-radius:12px;background:#FDECEC;color:#B8322A;font-size:13px">⚠ ${window.esc(msg)}</div>`;
+  if (hasTarget) { document.getElementById(a).innerHTML = html; return; }
+  const scr = document.querySelector('.screen.active') || document.body;
+  scr.querySelector('.gdp-error')?.remove();
+  scr.insertAdjacentHTML('afterbegin', html);
+  console.error('[GDP]', msg);
 };
+
+// Отрисовать экран: создаёт <div class="screen" id=...> при первом показе
+window.setScreen = (id, html) => {
+  let el = document.getElementById(id);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'screen';
+    el.id = id;
+    (document.getElementById('dyn-screens') || document.body).appendChild(el);
+  }
+  el.innerHTML = html;
+  show(id);
+};
+
+window.goHome = () => { navTo('home'); if (typeof loadHomeStats === 'function') loadHomeStats(); };
 
 /* ════════════════════════════════════════════════════
    ЗАПУСК
