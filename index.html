@@ -89,7 +89,7 @@ async function goDocRegistry() {
 
   const { data: docs, error } = await sb
     .from('documents')
-    .select('id, doc_type, doc_code, title, version, effective_date, status, responsible_role, storage_location')
+    .select('id, doc_type, doc_code, title, version, effective_date, status, responsible_role, storage_location, pdf_path')
     .order('doc_type')
     .order('doc_code');
 
@@ -98,8 +98,9 @@ async function goDocRegistry() {
   const statusLabel = { active: 'Действует', archived: 'Архив', draft: 'Черновик' };
   const statusClass = { active: 'badge-green', archived: 'badge-grey', draft: 'badge-yellow' };
   const typeLabel = {
-    sop: 'СОП', instruction: 'Инструкция', form: 'Форма',
-    admin: 'Адм.', plan: 'План', other: 'Прочее'
+    sop: 'СОП', instruction: 'Инструкция', form: 'Формы', journal: 'Журналы',
+    register: 'Реестры', protocol: 'Протоколы', report: 'Отчёты', program: 'Программы',
+    admin: 'Адм.', plan: 'Планы', other: 'Прочее'
   };
 
   // Группировка по типу
@@ -114,9 +115,9 @@ async function goDocRegistry() {
   for (const [type, list] of Object.entries(groups)) {
     rows += `<tr class="group-header"><td colspan="6">${typeLabel[type] || type}</td></tr>`;
     for (const d of list) {
-      rows += `<tr onclick="goDocCard(${d.id})" style="cursor:pointer">
+      rows += `<tr onclick="goDocCard(${gdpQ(d.id)})" style="cursor:pointer">
         <td>${esc(d.doc_code || '—')}</td>
-        <td>${esc(d.title)}</td>
+        <td>${esc(d.title)}${d.pdf_path ? ' <span class="badge badge-green">PDF</span>' : ''}</td>
         <td>${esc(d.version || '—')}</td>
         <td>${fmtDate(d.effective_date)}</td>
         <td><span class="badge ${statusClass[d.status] || 'badge-grey'}">${statusLabel[d.status] || d.status}</span></td>
@@ -183,20 +184,21 @@ async function goDocCard(docId) {
 
   if (docRes.error) { showError(docRes.error.message); return; }
   const doc = docRes.data;
+  window.__gdpDoc = doc;
   const revs = revRes.data || [];
   const copies = copyRes.data || [];
 
   const statusLabel = { active: 'Действует', archived: 'Архив', draft: 'Черновик' };
   const editBtns = canEditDocs() ? `
-    <button class="btn-secondary" onclick="goDocEdit(${docId})">✏️ Редактировать</button>
-    <button class="btn-secondary" onclick="goDocRevision(${docId})">📌 Новая редакция</button>
+    <button class="btn-secondary" onclick="goDocEdit(${gdpQ(docId)})">✏️ Редактировать</button>
+    <button class="btn-secondary" onclick="goDocRevision(${gdpQ(docId)})">📌 Новая редакция</button>
     ${doc.status === 'active'
-      ? `<button class="btn-danger" onclick="archiveDoc(${docId})">📦 В архив</button>`
+      ? `<button class="btn-danger" onclick="archiveDoc(${gdpQ(docId)})">📦 В архив</button>`
       : ''}
   ` : '';
 
   const copyBtn = canManageCopies()
-    ? `<button class="btn-secondary" onclick="goIssueCopy(${docId})">📄 Выдать копию</button>`
+    ? `<button class="btn-secondary" onclick="goIssueCopy(${gdpQ(docId)})">📄 Выдать копию</button>`
     : '';
 
   // Таблица ревизий
@@ -222,7 +224,7 @@ async function goDocCard(docId) {
     </div>
 
     <div class="card-section">
-      <div class="card-field"><span>Тип</span><span>${esc(doc.doc_type || '—')}</span></div>
+      <div class="card-field"><span>Тип</span><span>${esc(({sop:'СОП',instruction:'Инструкция',form:'Форма',journal:'Журнал',register:'Реестр',protocol:'Протокол',report:'Отчёт',program:'Программа',admin:'Административный',plan:'План',other:'Прочее'})[doc.doc_type] || doc.doc_type || '—')}</span></div>
       <div class="card-field"><span>Версия</span><span>${esc(doc.version || '—')}</span></div>
       <div class="card-field"><span>Дата ввода</span><span>${fmtDate(doc.effective_date)}</span></div>
       <div class="card-field"><span>Статус</span><span>${statusLabel[doc.status] || doc.status}</span></div>
@@ -231,10 +233,15 @@ async function goDocCard(docId) {
       ${doc.notes ? `<div class="card-field"><span>Примечание</span><span>${esc(doc.notes)}</span></div>` : ''}
     </div>
 
+    ${(doc.pdf_path || doc.file_path) ? `<div class="action-row doc-files">
+      ${doc.pdf_path ? `<button class="btn-primary" onclick="gdpDocFile('pdf')">📄 Открыть PDF</button>` : ''}
+      ${doc.file_path ? `<button class="btn-secondary" onclick="gdpDocFile('file')">⬇️ Скачать ${/\.xlsx$/i.test(doc.file_path) ? 'Excel' : 'Word'}</button>` : ''}
+    </div>` : ''}
+
     <div class="action-row">
       ${editBtns}
       ${copyBtn}
-      <button class="btn-secondary" onclick="printDocCard(${docId})">🖨 Распечатать</button>
+      <button class="btn-secondary" onclick="printDocCard(${gdpQ(docId)})">🖨 Распечатать</button>
     </div>
 
     <h3>История ревизий</h3>
@@ -248,7 +255,7 @@ async function goDocCard(docId) {
       <thead><tr><th>№ копии</th><th>Держатель</th><th>Выдана</th><th>Статус</th></tr></thead>
       <tbody>${copyRows}</tbody>
     </table>
-    ${copies.length ? `<div class="print-actions"><button class="btn-secondary" onclick="printCopiesList(${docId})">🖨 Ф-УД-01/1 — лист изъятых копий</button></div>` : ''}
+    ${copies.length ? `<div class="print-actions"><button class="btn-secondary" onclick="printCopiesList(${gdpQ(docId)})">🖨 Ф-УД-01/1 — лист изъятых копий</button></div>` : ''}
   `;
   setScreen('screen-doc-card', html);
 }
@@ -272,7 +279,7 @@ function _renderDocForm(doc) {
       <button class="btn-back" onclick="${isNew ? 'goDocRegistry' : `goDocCard(${doc?.id})`}()">← Назад</button>
       <h2>${isNew ? '+ Новый документ' : '✏️ Редактирование'}</h2>
     </div>
-    <form id="doc-form" onsubmit="saveDoc(event, ${doc?.id || 'null'})">
+    <form id="doc-form" onsubmit="saveDoc(event, ${gdpQ(doc?.id || 'null')})">
       <label>Код документа
         <input name="doc_code" value="${esc(doc?.doc_code || '')}" placeholder="СОП-УД-01" />
       </label>
@@ -281,9 +288,9 @@ function _renderDocForm(doc) {
       </label>
       <label>Тип *
         <select name="doc_type" required>
-          ${['sop','instruction','form','admin','plan','other'].map(t =>
+          ${['sop','instruction','form','journal','register','protocol','report','program','admin','plan','other'].map(t =>
             `<option value="${t}" ${doc?.doc_type === t ? 'selected' : ''}>${
-              {sop:'СОП', instruction:'Инструкция', form:'Форма', admin:'Административный', plan:'План', other:'Прочее'}[t]
+              {sop:'СОП', instruction:'Инструкция', form:'Форма', journal:'Журнал', register:'Реестр', protocol:'Протокол', report:'Отчёт', program:'Программа', admin:'Административный', plan:'План', other:'Прочее'}[t]
             }</option>`
           ).join('')}
         </select>
@@ -357,10 +364,10 @@ async function archiveDoc(docId) {
 function goDocRevision(docId) {
   const html = `
     <div class="screen-header">
-      <button class="btn-back" onclick="goDocCard(${docId})">← Документ</button>
+      <button class="btn-back" onclick="goDocCard(${gdpQ(docId)})">← Документ</button>
       <h2>📌 Новая редакция</h2>
     </div>
-    <form id="rev-form" onsubmit="saveRevision(event, ${docId})">
+    <form id="rev-form" onsubmit="saveRevision(event, ${gdpQ(docId)})">
       <label>Номер редакции *
         <input name="revision_number" required placeholder="2.0" />
       </label>
@@ -375,7 +382,7 @@ function goDocRevision(docId) {
       </label>
       <div class="form-actions">
         <button type="submit" class="btn-primary">💾 Сохранить редакцию</button>
-        <button type="button" class="btn-secondary" onclick="goDocCard(${docId})">Отмена</button>
+        <button type="button" class="btn-secondary" onclick="goDocCard(${gdpQ(docId)})">Отмена</button>
       </div>
     </form>
   `;
@@ -408,11 +415,11 @@ async function saveRevision(e, docId) {
 function goIssueCopy(docId) {
   const html = `
     <div class="screen-header">
-      <button class="btn-back" onclick="goDocCard(${docId})">← Документ</button>
+      <button class="btn-back" onclick="goDocCard(${gdpQ(docId)})">← Документ</button>
       <h2>📄 Выдать контрольную копию</h2>
       <div class="form-hint">Ф-УД-01/1</div>
     </div>
-    <form id="copy-form" onsubmit="saveIssueCopy(event, ${docId})">
+    <form id="copy-form" onsubmit="saveIssueCopy(event, ${gdpQ(docId)})">
       <label>Номер копии *
         <input name="copy_number" required placeholder="Копия № 3" />
       </label>
@@ -430,7 +437,7 @@ function goIssueCopy(docId) {
       </label>
       <div class="form-actions">
         <button type="submit" class="btn-primary">💾 Зарегистрировать</button>
-        <button type="button" class="btn-secondary" onclick="goDocCard(${docId})">Отмена</button>
+        <button type="button" class="btn-secondary" onclick="goDocCard(${gdpQ(docId)})">Отмена</button>
       </div>
     </form>
   `;
@@ -475,7 +482,7 @@ async function goSopLog() {
   if (error) { showError(error.message); return; }
 
   const rows = (data || []).map(r => `
-    <tr onclick="goDocCard(${r.documents?.id})" style="cursor:pointer">
+    <tr onclick="goDocCard(${gdpQ(r.documents?.id)})" style="cursor:pointer">
       <td>${fmtDate(r.revision_date)}</td>
       <td>${esc(r.documents?.doc_code || '—')}</td>
       <td>${esc(r.documents?.title || '—')}</td>
@@ -536,7 +543,7 @@ async function goCopiesLog() {
       <td>${c.returned_at
         ? `<span class="badge badge-grey">${fmtDate(c.returned_at)}</span>`
         : `<span class="badge badge-green">На руках</span>
-           ${canManageCopies() ? `<button class="btn-xs" onclick="returnCopy(${c.id})">↩ Возврат</button>` : ''}`
+           ${canManageCopies() ? `<button class="btn-xs" onclick="returnCopy(${gdpQ(c.id)})">↩ Возврат</button>` : ''}`
       }</td>
     </tr>
   `).join('') || '<tr><td colspan="7" class="empty">Копий не выдавалось</td></tr>';
@@ -641,7 +648,7 @@ async function goChangeLog() {
   };
 
   const rows = (data || []).map(c => `
-    <tr onclick="goChangeCard(${c.id})" style="cursor:pointer">
+    <tr onclick="goChangeCard(${gdpQ(c.id)})" style="cursor:pointer">
       <td>${esc(c.change_number || '—')}</td>
       <td>${fmtDate(c.initiated_date)}</td>
       <td>${esc(c.title || '—')}</td>
@@ -745,7 +752,7 @@ async function goChangeCard(changeId) {
   const transitions = (nextStatuses[c.status] || [])
     .filter(() => canEditDocs())
     .map(([st, label]) =>
-      `<button class="btn-secondary" onclick="changeStatus(${changeId},'${st}')">→ ${label}</button>`
+      `<button class="btn-secondary" onclick="changeStatus(${gdpQ(changeId)},'${st}')">→ ${label}</button>`
     ).join('');
 
   const html = `
@@ -782,7 +789,7 @@ async function goChangeCard(changeId) {
 
     <div class="action-row">
       ${transitions}
-      <button class="btn-secondary" onclick="printChangeProt(${changeId})">🖨 Протокол Ф-УИ-01/1</button>
+      <button class="btn-secondary" onclick="printChangeProt(${gdpQ(changeId)})">🖨 Протокол Ф-УИ-01/1</button>
     </div>
   `;
   setScreen('screen-change-card', html);
@@ -1107,6 +1114,22 @@ ${tableHtml}
 //   window.__gdpOrgName   — название организации (для печати)
 //   window.sb             — Supabase client
 
+
+// Открыть / скачать файл документа из закрытого хранилища
+async function gdpDocFile(kind) {
+  const doc = window.__gdpDoc; if (!doc) return;
+  const path = kind === 'pdf' ? doc.pdf_path : doc.file_path;
+  if (!path) return;
+  const ext = path.split('.').pop();
+  const name = `${(doc.doc_code || 'doc').replace(/[\\/]/g, '-')} ${doc.title || ''}`.trim() + '.' + ext;
+  const opts = kind === 'pdf' ? {} : { download: name };
+  const { data, error } = await sb.storage.from('gdp-docs').createSignedUrl(path, 600, opts);
+  if (error || !data?.signedUrl) { alert('Не удалось открыть файл: ' + (error?.message || 'нет ссылки')); return; }
+  const tg = window.Telegram?.WebApp;
+  if (tg?.initData && tg.openLink) tg.openLink(data.signedUrl);
+  else window.open(data.signedUrl, '_blank');
+}
+
 </script>
 <script>
 // GDP Mini App — v2_personnel.js
@@ -1166,7 +1189,7 @@ async function goMedLog() {
     if (error) throw error;
 
     const rows = (data || []).map(r => `
-      <tr onclick="goMedCard(${r.id})" style="cursor:pointer">
+      <tr onclick="goMedCard(${gdpQ(r.id)})" style="cursor:pointer">
         <td>${esc(r.staff_name)}</td>
         <td>${esc(r.position)}</td>
         <td>${fmtDate(r.exam_date)}</td>
@@ -1198,8 +1221,8 @@ async function goMedCard(id) {
       <div class="screen-header">
         <button class="btn-back" onclick="goMedLog()">← Журнал</button>
         <h2>Медосмотр — ${esc(r.staff_name)}</h2>
-        ${canEditPersonnel() ? `<button class="btn-outline" onclick="goMedEdit(${r.id})">✏️ Редактировать</button>` : ''}
-        <button class="btn-outline" onclick="printMedCard(${r.id})">🖨 Печать</button>
+        ${canEditPersonnel() ? `<button class="btn-outline" onclick="goMedEdit(${gdpQ(r.id)})">✏️ Редактировать</button>` : ''}
+        <button class="btn-outline" onclick="printMedCard(${gdpQ(r.id)})">🖨 Печать</button>
       </div>
       <div class="detail-fields">
         <div class="field-row"><span>Сотрудник:</span><span>${esc(r.staff_name)}</span></div>
@@ -1227,7 +1250,7 @@ function _renderMedForm(r) {
       <button class="btn-back" onclick="${r ? `goMedCard(${r.id})` : 'goMedLog()'}">← Назад</button>
       <h2>${r ? 'Редактировать запись' : 'Новая запись медосмотра'}</h2>
     </div>
-    <form onsubmit="saveMed(event,${r ? r.id : 'null'})">
+    <form onsubmit="saveMed(event,${gdpQ(r ? r.id : 'null')})">
       <label>Сотрудник *<input name="staff_name" required value="${esc(r?.staff_name || '')}"></label>
       <label>Должность *<input name="position" required value="${esc(r?.position || '')}"></label>
       <label>Дата осмотра *<input type="date" name="exam_date" required value="${r?.exam_date || today()}"></label>
@@ -1321,7 +1344,7 @@ async function goVisitorLog() {
         <td>${esc(r.purpose)}</td>
         <td>${esc(r.escort_name || '—')}</td>
         <td>${esc(r.time_in || '—')} – ${esc(r.time_out || '—')}</td>
-        ${canEditPersonnel() ? `<td><button class="btn-sm" onclick="returnVisitor(${r.id})" ${r.time_out ? 'disabled' : ''}>Выход</button></td>` : ''}
+        ${canEditPersonnel() ? `<td><button class="btn-sm" onclick="returnVisitor(${gdpQ(r.id)})" ${r.time_out ? 'disabled' : ''}>Выход</button></td>` : ''}
       </tr>`).join('') || '<tr><td colspan="7" class="empty">Нет записей</td></tr>';
 
     const colCount = canEditPersonnel() ? 7 : 6;
@@ -1428,7 +1451,7 @@ async function goStaffVisitLog() {
         <td>${zoneLabel(r.zone)}</td>
         <td>${esc(r.time_in || '—')} – ${esc(r.time_out || '—')}</td>
         <td>${esc(r.purpose || '—')}</td>
-        ${canEditPersonnel() ? `<td><button class="btn-sm" onclick="returnStaffVisit(${r.id})" ${r.time_out ? 'disabled' : ''}>Выход</button></td>` : ''}
+        ${canEditPersonnel() ? `<td><button class="btn-sm" onclick="returnStaffVisit(${gdpQ(r.id)})" ${r.time_out ? 'disabled' : ''}>Выход</button></td>` : ''}
       </tr>`).join('') || '<tr><td colspan="7" class="empty">Нет записей</td></tr>';
 
     const html = `
@@ -1520,7 +1543,7 @@ async function goSafetyLog() {
     if (error) throw error;
 
     const rows = (data || []).map(r => `
-      <tr onclick="goSafetyCard(${r.id})" style="cursor:pointer">
+      <tr onclick="goSafetyCard(${gdpQ(r.id)})" style="cursor:pointer">
         <td>${fmtDate(r.briefing_date)}</td>
         <td>${esc(r.staff_name)}</td>
         <td>${esc(r.position)}</td>
@@ -1555,8 +1578,8 @@ async function goSafetyCard(id) {
       <div class="screen-header">
         <button class="btn-back" onclick="goSafetyLog()">← Журнал</button>
         <h2>Инструктаж — ${esc(r.staff_name)}</h2>
-        ${canEditPersonnel() ? `<button class="btn-outline" onclick="goSafetyEdit(${r.id})">✏️ Редактировать</button>` : ''}
-        <button class="btn-outline" onclick="printSafetyCard(${r.id})">🖨 Печать</button>
+        ${canEditPersonnel() ? `<button class="btn-outline" onclick="goSafetyEdit(${gdpQ(r.id)})">✏️ Редактировать</button>` : ''}
+        <button class="btn-outline" onclick="printSafetyCard(${gdpQ(r.id)})">🖨 Печать</button>
       </div>
       <div class="detail-fields">
         <div class="field-row"><span>Сотрудник:</span><span>${esc(r.staff_name)}</span></div>
@@ -1585,7 +1608,7 @@ function _renderSafetyForm(r) {
       <button class="btn-back" onclick="${r ? `goSafetyCard(${r.id})` : 'goSafetyLog()'}">← Назад</button>
       <h2>${r ? 'Редактировать' : 'Новый инструктаж'}</h2>
     </div>
-    <form onsubmit="saveSafety(event,${r ? r.id : 'null'})">
+    <form onsubmit="saveSafety(event,${gdpQ(r ? r.id : 'null')})">
       <label>Сотрудник *<input name="staff_name" required value="${esc(r?.staff_name || '')}"></label>
       <label>Должность *<input name="position" required value="${esc(r?.position || '')}"></label>
       <label>Дата инструктажа *<input type="date" name="briefing_date" required value="${r?.briefing_date || today()}"></label>
@@ -1688,7 +1711,7 @@ async function goTrainingLog() {
     if (error) throw error;
 
     const rows = (data || []).map(r => `
-      <tr onclick="goTrainingCard(${r.id})" style="cursor:pointer">
+      <tr onclick="goTrainingCard(${gdpQ(r.id)})" style="cursor:pointer">
         <td>${fmtDate(r.training_date)}</td>
         <td>${esc(r.topic)}</td>
         <td>${trainingTypeLabel(r.training_type)}</td>
@@ -1736,9 +1759,9 @@ async function goTrainingCard(id) {
         <button class="btn-back" onclick="goTrainingLog()">← Журнал</button>
         <h2>Обучение: ${esc(r.topic)}</h2>
         ${canEditPersonnel() ? `
-          <button class="btn-outline" onclick="goTrainingEdit(${r.id})">✏️ Редактировать</button>
-          <button class="btn-outline" onclick="goAddParticipant(${r.id})">+ Участник</button>` : ''}
-        <button class="btn-outline" onclick="printTrainingProt(${r.id})">🖨 Протокол Ф-УП-04/1</button>
+          <button class="btn-outline" onclick="goTrainingEdit(${gdpQ(r.id)})">✏️ Редактировать</button>
+          <button class="btn-outline" onclick="goAddParticipant(${gdpQ(r.id)})">+ Участник</button>` : ''}
+        <button class="btn-outline" onclick="printTrainingProt(${gdpQ(r.id)})">🖨 Протокол Ф-УП-04/1</button>
       </div>
       <div class="detail-fields">
         <div class="field-row"><span>Дата:</span><span>${fmtDate(r.training_date)}</span></div>
@@ -1771,7 +1794,7 @@ function _renderTrainingForm(r) {
       <button class="btn-back" onclick="${r ? `goTrainingCard(${r.id})` : 'goTrainingLog()'}">← Назад</button>
       <h2>${r ? 'Редактировать обучение' : 'Новое обучение'}</h2>
     </div>
-    <form onsubmit="saveTraining(event,${r ? r.id : 'null'})">
+    <form onsubmit="saveTraining(event,${gdpQ(r ? r.id : 'null')})">
       <label>Дата *<input type="date" name="training_date" required value="${r?.training_date || today()}"></label>
       <label>Тема *<input name="topic" required value="${esc(r?.topic || '')}"></label>
       <label>Тип обучения *
@@ -1828,10 +1851,10 @@ async function saveTraining(e, id) {
 function goAddParticipant(sessionId) {
   const html = `
     <div class="screen-header">
-      <button class="btn-back" onclick="goTrainingCard(${sessionId})">← Назад</button>
+      <button class="btn-back" onclick="goTrainingCard(${gdpQ(sessionId)})">← Назад</button>
       <h2>Добавить участника</h2>
     </div>
-    <form onsubmit="saveParticipant(event,${sessionId})">
+    <form onsubmit="saveParticipant(event,${gdpQ(sessionId)})">
       <label>ФИО *<input name="staff_name" required></label>
       <label>Должность *<input name="position" required></label>
       <label>Оценка (0–100)<input type="number" name="assessment_score" min="0" max="100"></label>
@@ -1881,7 +1904,7 @@ async function goTrainerList() {
         <td>${esc(r.specialization || '—')}</td>
         <td>${r.is_internal ? 'Внутренний' : 'Внешний'}</td>
         <td>${esc(r.certification || '—')}</td>
-        ${canAdminPersonnel() ? `<td><button class="btn-sm" onclick="deleteTrainer(${r.id})">✕</button></td>` : ''}
+        ${canAdminPersonnel() ? `<td><button class="btn-sm" onclick="deleteTrainer(${gdpQ(r.id)})">✕</button></td>` : ''}
       </tr>`).join('') || '<tr><td colspan="6" class="empty">Нет записей</td></tr>';
 
     const html = `
@@ -1970,8 +1993,8 @@ async function goTrainingPlan(type) {
         <td>${esc(r.target_staff || '—')}</td>
         <td><span class="badge badge-${planStatusBadge(r.status)}">${planStatusLabel(r.status)}</span></td>
         ${canAdminPersonnel() ? `<td>
-          <button class="btn-sm" onclick="setPlanStatus(${r.id},'completed')">✅</button>
-          <button class="btn-sm" onclick="setPlanStatus(${r.id},'cancelled')">✕</button>
+          <button class="btn-sm" onclick="setPlanStatus(${gdpQ(r.id)},'completed')">✅</button>
+          <button class="btn-sm" onclick="setPlanStatus(${gdpQ(r.id)},'cancelled')">✕</button>
         </td>` : ''}
       </tr>`).join('') || '<tr><td colspan="6" class="empty">Нет записей</td></tr>';
 
@@ -2103,7 +2126,7 @@ async function goStaffList() {
       rows += `<tr class="group-header"><td colspan="6"><strong>${esc(dept)}</strong></td></tr>`;
       members.forEach(r => {
         rows += `
-          <tr onclick="goStaffCard(${r.id})" style="cursor:pointer">
+          <tr onclick="goStaffCard(${gdpQ(r.id)})" style="cursor:pointer">
             <td>${esc(r.staff_name)}</td>
             <td>${esc(r.position)}</td>
             <td>${esc(r.employment_type || '—')}</td>
@@ -2137,7 +2160,7 @@ async function goStaffCard(id) {
       <div class="screen-header">
         <button class="btn-back" onclick="goStaffList()">← Список</button>
         <h2>${esc(r.staff_name)}</h2>
-        ${canAdminPersonnel() ? `<button class="btn-outline" onclick="goStaffEdit(${r.id})">✏️ Редактировать</button>` : ''}
+        ${canAdminPersonnel() ? `<button class="btn-outline" onclick="goStaffEdit(${gdpQ(r.id)})">✏️ Редактировать</button>` : ''}
       </div>
       <div class="detail-fields">
         <div class="field-row"><span>ФИО:</span><span>${esc(r.staff_name)}</span></div>
@@ -2168,7 +2191,7 @@ function _renderStaffForm(r) {
       <button class="btn-back" onclick="${r ? `goStaffCard(${r.id})` : 'goStaffList()'}">← Назад</button>
       <h2>${r ? 'Редактировать сотрудника' : 'Новый сотрудник'}</h2>
     </div>
-    <form onsubmit="saveStaff(event,${r ? r.id : 'null'})">
+    <form onsubmit="saveStaff(event,${gdpQ(r ? r.id : 'null')})">
       <label>ФИО *<input name="staff_name" required value="${esc(r?.staff_name || '')}"></label>
       <label>Должность *<input name="position" required value="${esc(r?.position || '')}"></label>
       <label>Отдел<input name="department" value="${esc(r?.department || '')}"></label>
@@ -2591,7 +2614,7 @@ async function goTempLog() {
             <td>${tempAlert} ${r.temperature}°C <small>(${r.temp_min}…${r.temp_max})</small></td>
             <td>${r.humidity != null ? `${humAlert || '✅'} ${r.humidity}% <small>(${r.hum_min}…${r.hum_max})</small>` : '—'}</td>
             <td>${esc(r.recorded_by_name || '—')}</td>
-            ${canEditWarehouse() ? `<td><button class="btn-sm" onclick="editTempRecord(${r.id})">✏️</button></td>` : ''}
+            ${canEditWarehouse() ? `<td><button class="btn-sm" onclick="editTempRecord(${gdpQ(r.id)})">✏️</button></td>` : ''}
           </tr>`;
       });
     });
@@ -2638,7 +2661,7 @@ async function _renderTempForm(r) {
       <button class="btn-back" onclick="goTempLog()">← Журнал</button>
       <h2>${r ? 'Редактировать запись' : 'Новая запись Т°/Влажность'}</h2>
     </div>
-    <form onsubmit="saveTempRecord(event,${r ? r.id : 'null'})">
+    <form onsubmit="saveTempRecord(event,${gdpQ(r ? r.id : 'null')})">
       <label>Дата *<input type="date" name="record_date" required value="${r?.record_date || today()}"></label>
       <label>Время *<input type="time" name="record_time" required value="${r?.record_time || now.toTimeString().slice(0,5)}"></label>
       <label>Зона хранения *
@@ -2802,7 +2825,7 @@ async function goFridgeLog() {
             <td>${coldZoneLabel(r.cold_zone)}</td>
             <td>${ok ? '✅' : '🔴'} ${r.temperature}°C <small>(${r.temp_min}…${r.temp_max})</small></td>
             <td>${esc(r.recorded_by_name || '—')}</td>
-            ${canEditWarehouse() ? `<td><button class="btn-sm" onclick="goFridgeFail(${r.id})" title="Зафиксировать сбой">⚠️</button></td>` : ''}
+            ${canEditWarehouse() ? `<td><button class="btn-sm" onclick="goFridgeFail(${gdpQ(r.id)})" title="Зафиксировать сбой">⚠️</button></td>` : ''}
           </tr>`;
       });
     });
@@ -2929,7 +2952,7 @@ async function goFridgeFailLog() {
     if (error) throw error;
 
     const rows = (data || []).map(r => `
-      <tr onclick="goFridgeFailCard(${r.id})" style="cursor:pointer">
+      <tr onclick="goFridgeFailCard(${gdpQ(r.id)})" style="cursor:pointer">
         <td>${fmtDate(r.failure_date)}</td>
         <td>${esc(r.equipment_name)}</td>
         <td>${coldZoneLabel(r.cold_zone)}</td>
@@ -2961,8 +2984,8 @@ async function goFridgeFailCard(id) {
       <div class="screen-header">
         <button class="btn-back" onclick="goFridgeFailLog()">← Журнал сбоев</button>
         <h2>Сбой — ${esc(r.equipment_name)}</h2>
-        ${canEditWarehouse() ? `<button class="btn-outline" onclick="resolveFridgeFail(${r.id})">✅ Устранено</button>` : ''}
-        <button class="btn-outline" onclick="printFridgeFailCard(${r.id})">🖨 Печать</button>
+        ${canEditWarehouse() ? `<button class="btn-outline" onclick="resolveFridgeFail(${gdpQ(r.id)})">✅ Устранено</button>` : ''}
+        <button class="btn-outline" onclick="printFridgeFailCard(${gdpQ(r.id)})">🖨 Печать</button>
       </div>
       <div class="detail-fields">
         <div class="field-row"><span>Оборудование:</span><span>${esc(r.equipment_name)}</span></div>
@@ -3071,7 +3094,7 @@ async function goFridgeList() {
         <td>${r.temp_min}…${r.temp_max}°C</td>
         <td>${esc(r.serial_number || '—')}</td>
         <td>${r.is_active ? '✅ Активно' : '⛔ Выведено'}</td>
-        ${canAdminWarehouse() ? `<td><button class="btn-sm" onclick="editFridgeEquip(${r.id})">✏️</button></td>` : ''}
+        ${canAdminWarehouse() ? `<td><button class="btn-sm" onclick="editFridgeEquip(${gdpQ(r.id)})">✏️</button></td>` : ''}
       </tr>`).join('') || '<tr><td colspan="6" class="empty">Нет записей</td></tr>';
 
     const html = `
@@ -3100,7 +3123,7 @@ function _renderFridgeEquipForm(r) {
       <button class="btn-back" onclick="goFridgeList()">← Список</button>
       <h2>${r ? 'Редактировать' : 'Новое оборудование'}</h2>
     </div>
-    <form onsubmit="saveFridgeEquip(event,${r ? r.id : 'null'})">
+    <form onsubmit="saveFridgeEquip(event,${gdpQ(r ? r.id : 'null')})">
       <label>Наименование *<input name="name" required value="${esc(r?.name || '')}"></label>
       <label>Режим хранения *
         <select name="cold_zone" onchange="setColdZoneDefaults(this)">
@@ -3257,7 +3280,7 @@ async function goPestLog() {
     if (error) throw error;
 
     const rows = (data || []).map(r => `
-      <tr onclick="goPestCard(${r.id})" style="cursor:pointer">
+      <tr onclick="goPestCard(${gdpQ(r.id)})" style="cursor:pointer">
         <td>${fmtDate(r.inspection_date)}</td>
         <td>${esc(r.inspector_name)}</td>
         <td>${esc(r.contractor || '—')}</td>
@@ -3288,8 +3311,8 @@ async function goPestCard(id) {
       <div class="screen-header">
         <button class="btn-back" onclick="goPestLog()">← Журнал</button>
         <h2>Мониторинг — ${fmtDate(r.inspection_date)}</h2>
-        ${canEditWarehouse() ? `<button class="btn-outline" onclick="goPestEdit(${r.id})">✏️ Редактировать</button>` : ''}
-        <button class="btn-outline" onclick="printPestCard(${r.id})">🖨 Печать</button>
+        ${canEditWarehouse() ? `<button class="btn-outline" onclick="goPestEdit(${gdpQ(r.id)})">✏️ Редактировать</button>` : ''}
+        <button class="btn-outline" onclick="printPestCard(${gdpQ(r.id)})">🖨 Печать</button>
       </div>
       <div class="detail-fields">
         <div class="field-row"><span>Дата осмотра:</span><span>${fmtDate(r.inspection_date)}</span></div>
@@ -3319,7 +3342,7 @@ function _renderPestForm(r) {
       <button class="btn-back" onclick="${r ? `goPestCard(${r.id})` : 'goPestLog()'}">← Назад</button>
       <h2>${r ? 'Редактировать' : 'Новая запись мониторинга'}</h2>
     </div>
-    <form onsubmit="savePest(event,${r ? r.id : 'null'})">
+    <form onsubmit="savePest(event,${gdpQ(r ? r.id : 'null')})">
       <label>Дата осмотра *<input type="date" name="inspection_date" required value="${r?.inspection_date || today()}"></label>
       <label>Инспектор *<input name="inspector_name" required value="${esc(r?.inspector_name || '')}"></label>
       <label>Компания-дезинсектор<input name="contractor" value="${esc(r?.contractor || '')}"></label>
@@ -3379,7 +3402,7 @@ async function goTempMapping() {
     if (error) throw error;
 
     const rows = (zones || []).map(z => `
-      <tr onclick="goZoneCard(${z.id})" style="cursor:pointer">
+      <tr onclick="goZoneCard(${gdpQ(z.id)})" style="cursor:pointer">
         <td>${esc(z.zone_name)}</td>
         <td>${zoneTypeLabel(z.zone_type)}</td>
         <td>${z.temp_min}…${z.temp_max}°C</td>
@@ -3420,7 +3443,7 @@ async function goZoneCard(id) {
       <div class="screen-header">
         <button class="btn-back" onclick="goTempMapping()">← Картирование</button>
         <h2>${esc(z.zone_name)}</h2>
-        ${canAdminWarehouse() ? `<button class="btn-outline" onclick="goZoneEdit(${z.id})">✏️ Редактировать</button>` : ''}
+        ${canAdminWarehouse() ? `<button class="btn-outline" onclick="goZoneEdit(${gdpQ(z.id)})">✏️ Редактировать</button>` : ''}
       </div>
       <div class="detail-fields">
         <div class="field-row"><span>Тип зоны:</span><span>${zoneTypeLabel(z.zone_type)}</span></div>
@@ -3452,7 +3475,7 @@ function _renderZoneForm(z) {
       <button class="btn-back" onclick="${z ? `goZoneCard(${z.id})` : 'goTempMapping()'}">← Назад</button>
       <h2>${z ? 'Редактировать зону' : 'Новая зона хранения'}</h2>
     </div>
-    <form onsubmit="saveZone(event,${z ? z.id : 'null'})">
+    <form onsubmit="saveZone(event,${gdpQ(z ? z.id : 'null')})">
       <label>Название зоны *<input name="zone_name" required value="${esc(z?.zone_name || '')}"></label>
       <label>Тип зоны *
         <select name="zone_type">
@@ -3924,7 +3947,7 @@ async function initTransportHub() {
     const openDeviations = logs.filter(l => l.deviation && l.status === 'open');
     if (alertsEl && openDeviations.length > 0) {
       alertsEl.innerHTML = openDeviations.slice(0, 3).map(l => `
-        <div class="alert alert-error" onclick="openTlogDetail(${l.id})" style="cursor:pointer">
+        <div class="alert alert-error" onclick="openTlogDetail(${gdpQ(l.id)})" style="cursor:pointer">
           <span class="alert-icon">🚨</span>
           <span class="alert-text">
             ${esc(l.vehicles?.reg_number)} · ${fmtDate(l.trip_date)}:
@@ -3972,7 +3995,7 @@ function renderVehicleCards() {
     const statusText  = hasDeviation ? '⚠ Есть отклонения' : '✓ Норма';
 
     return `
-      <div class="doc-row" onclick="openVehicleCard(${v.id})" style="margin-bottom:10px">
+      <div class="doc-row" onclick="openVehicleCard(${gdpQ(v.id)})" style="margin-bottom:10px">
         <div class="doc-row-top">
           <span class="doc-code" style="font-size:12px">${esc(v.reg_number)}</span>
           <span class="badge" style="background:${statusBg};color:${statusColor};font-size:11px">
@@ -4013,7 +4036,7 @@ function renderVehicleList() {
     const devCount = vLogs.filter(l => l.deviation && l.status === 'open').length;
 
     return `
-      <div class="doc-row" onclick="openVehicleCard(${v.id})">
+      <div class="doc-row" onclick="openVehicleCard(${gdpQ(v.id)})">
         <div class="doc-row-top">
           <span class="doc-code">${esc(v.reg_number)}</span>
           ${devCount > 0
@@ -4120,10 +4143,10 @@ async function openVehicleCard(vehicleId) {
 
         <!-- Быстрые действия -->
         <div style="display:flex;gap:10px;padding:0 16px 12px">
-          <button class="btn-primary" onclick="openTlogList(${v.id})" style="font-size:13px">
+          <button class="btn-primary" onclick="openTlogList(${gdpQ(v.id)})" style="font-size:13px">
             ${iconTemp()} Журнал Ф-ТК-01
           </button>
-          <button class="btn-secondary" onclick="openCleaningList(${v.id})" style="font-size:13px">
+          <button class="btn-secondary" onclick="openCleaningList(${gdpQ(v.id)})" style="font-size:13px">
             ${iconBroom()} Уборка Ф-ОБ-03
           </button>
         </div>
@@ -4162,12 +4185,12 @@ function renderTlogMiniList(logs, vehicleId) {
     <div style="padding:0 16px">
       <div class="section-row" style="margin-bottom:10px">
         <div class="section-title">Последние рейсы</div>
-        <span class="section-link" onclick="openTlogList(${vehicleId})">Все →</span>
+        <span class="section-link" onclick="openTlogList(${gdpQ(vehicleId)})">Все →</span>
       </div>
       ${logs.map(l => {
         const hasDeviation = l.deviation;
         return `
-          <div class="act-item" onclick="openTlogDetail(${l.id})" style="margin-bottom:8px">
+          <div class="act-item" onclick="openTlogDetail(${gdpQ(l.id)})" style="margin-bottom:8px">
             <div class="act-dot ${hasDeviation ? 'dot-red' : 'dot-green'}"></div>
             <div class="act-body">
               <div class="act-title">${esc(l.route_from)} → ${esc(l.route_to)}</div>
@@ -4232,7 +4255,7 @@ function renderTlogList(logs) {
     const tempOk = minOk && maxOk;
 
     return `
-      <div class="doc-row" onclick="openTlogDetail(${l.id})">
+      <div class="doc-row" onclick="openTlogDetail(${gdpQ(l.id)})">
         <div class="doc-row-top">
           <span class="doc-code">${esc(l.vehicles?.reg_number || '—')}</span>
           ${hasDeviation
@@ -4322,7 +4345,7 @@ function renderTlogDetail(l) {
         ${iconPrint()} Печать
       </button>
       ${canEdit() ? `
-        <button class="btn-secondary" onclick="openTlogForm(${l.id})">
+        <button class="btn-secondary" onclick="openTlogForm(${gdpQ(l.id)})">
           ${iconEdit()} Изменить
         </button>` : ''}
     </div>
@@ -5590,7 +5613,7 @@ async function initContractorsHub() {
         const exp = c.license_expiry || c.gdp_cert_expiry;
         const days = Math.ceil((new Date(exp) - new Date()) / 86400000);
         return `
-          <div class="alert alert-warn" onclick="openContractorCard(${c.id})" style="cursor:pointer">
+          <div class="alert alert-warn" onclick="openContractorCard(${gdpQ(c.id)})" style="cursor:pointer">
             <span class="alert-icon">⚠️</span>
             <span class="alert-text">
               <b>${esc(c.short_name || c.name)}</b> — лицензия истекает через ${days} дн.
@@ -5714,7 +5737,7 @@ function cnRowHtml(c) {
   })();
 
   return `
-    <div class="doc-row" onclick="openContractorCard(${c.id})" style="margin-bottom:10px">
+    <div class="doc-row" onclick="openContractorCard(${gdpQ(c.id)})" style="margin-bottom:10px">
       <div class="doc-row-top">
         <span style="font-size:11px;font-weight:600;color:${typeColor};
           background:${typeColor}18;padding:2px 7px;border-radius:6px">
@@ -5844,15 +5867,15 @@ function renderContractorCard(c) {
 
     <!-- Быстрые действия -->
     <div style="display:flex;gap:9px;padding:0 16px 14px;flex-wrap:wrap">
-      <button class="btn-primary" onclick="openEvalForm(${c.id})" style="font-size:12px;flex:1;min-width:130px">
+      <button class="btn-primary" onclick="openEvalForm(${gdpQ(c.id)})" style="font-size:12px;flex:1;min-width:130px">
         + Оценка
       </button>
       ${canEditCn() ? `
-        <button class="btn-secondary" onclick="openContractorForm(${c.id})" style="font-size:12px">
+        <button class="btn-secondary" onclick="openContractorForm(${gdpQ(c.id)})" style="font-size:12px">
           ${iconEdit()} Изменить
         </button>` : ''}
       ${c.type === 'outsourcer' ? `
-        <button class="btn-secondary" onclick="openCheckForm(${c.id})" style="font-size:12px">
+        <button class="btn-secondary" onclick="openCheckForm(${gdpQ(c.id)})" style="font-size:12px">
           ${iconCheck()} Проверка
         </button>` : ''}
     </div>
@@ -5920,7 +5943,7 @@ function renderEvalHistory(evals, contractorId, type) {
         <div class="info-block-title">Протоколы оценки (${formCode})</div>
         <div style="padding:14px 16px;text-align:center;color:#94A3B8;font-size:13px">
           Оценок нет — <span style="color:#2F55E4;cursor:pointer"
-            onclick="openEvalForm(${contractorId})">создать</span>
+            onclick="openEvalForm(${gdpQ(contractorId)})">создать</span>
         </div>
       </div>`;
   }
@@ -5930,12 +5953,12 @@ function renderEvalHistory(evals, contractorId, type) {
       <div class="info-block-title" style="display:flex;justify-content:space-between">
         <span>Протоколы оценки (${formCode})</span>
         <span style="color:#2F55E4;font-size:12px;cursor:pointer;font-weight:400"
-          onclick="openEvalForm(${contractorId})">+ Новая</span>
+          onclick="openEvalForm(${gdpQ(contractorId)})">+ Новая</span>
       </div>
       ${evals.slice(0, 5).map(e => {
         const resInfo = evalResultInfo(e.result);
         return `
-          <div class="act-item" onclick="openEvalDetail(${e.id})" style="margin-bottom:8px;cursor:pointer">
+          <div class="act-item" onclick="openEvalDetail(${gdpQ(e.id)})" style="margin-bottom:8px;cursor:pointer">
             <div class="act-dot ${resInfo.dotClass}"></div>
             <div class="act-body">
               <div class="act-title">${fmtDate(e.eval_date)}</div>
@@ -5957,7 +5980,7 @@ function renderCheckHistory(checks, contractorId) {
         <div class="info-block-title">Программа проверок (Ф-АС-01/2)</div>
         <div style="padding:14px 16px;text-align:center;color:#94A3B8;font-size:13px">
           Проверок нет — <span style="color:#0F2698;cursor:pointer"
-            onclick="openCheckForm(${contractorId})">создать</span>
+            onclick="openCheckForm(${gdpQ(contractorId)})">создать</span>
         </div>
       </div>`;
   }
@@ -5967,7 +5990,7 @@ function renderCheckHistory(checks, contractorId) {
       <div class="info-block-title" style="display:flex;justify-content:space-between">
         <span>Программа проверок (Ф-АС-01/2)</span>
         <span style="color:#0F2698;font-size:12px;cursor:pointer;font-weight:400"
-          onclick="openCheckForm(${contractorId})">+ Новая</span>
+          onclick="openCheckForm(${gdpQ(contractorId)})">+ Новая</span>
       </div>
       ${checks.slice(0, 3).map(ch => {
         const ok = ch.check_result === 'passed';
@@ -8368,7 +8391,7 @@ async function openQuarantineDetail(id) {
       bodyEl.innerHTML = `
         ${isActive && canEditRc() ? `
           <div style="padding:12px 16px 0">
-            <button class="btn-primary" onclick="resolveQuarantine(${id})"
+            <button class="btn-primary" onclick="resolveQuarantine(${gdpQ(id)})"
               style="background:#16A34A;width:100%;font-size:13px">
               ✓ Снять с карантина
             </button>
@@ -10074,7 +10097,7 @@ async function openRecallCard(id) {
             ${iconPrintRt()} Ф-ОК-07
           </button>
           ${isActive && canEditRecall() ? `
-            <button class="btn-secondary" onclick="closeRecall(${id})"
+            <button class="btn-secondary" onclick="closeRecall(${gdpQ(id)})"
               style="color:#16A34A;border-color:#16A34A">
               ✓ Завершить отзыв
             </button>` : ''}
@@ -14840,6 +14863,8 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
     wifi: '<path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/>',
     route: '<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/>',
   };
+  // безопасная подстановка id в onclick: строка в кавычках или null
+  window.gdpQ = v => (v === null || v === undefined || v === 'null' || v === '') ? 'null' : `'${String(v).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
   const svg = (n, cls = '') => `<svg viewBox="0 0 24 24" class="${cls}">${P[n] || P.dot}</svg>`;
   window.gdpIcon = svg;
 
