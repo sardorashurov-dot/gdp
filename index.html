@@ -14930,7 +14930,7 @@ function openModule(key) {
 
   // Инициализируем хаб (каждый раз для актуальных данных)
   if (typeof mod.init === 'function') {
-    mod.init().catch(err => console.error('[GDP] openModule init:', err));
+    Promise.resolve().then(() => mod.init()).catch(err => console.error('[GDP] openModule init:', err));
   }
 
   // Bottom nav — снимаем active с home
