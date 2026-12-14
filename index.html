@@ -226,6 +226,7 @@ async function goDocCard(docId) {
     <div class="card-section">
       <div class="card-field"><span>Тип</span><span>${esc(({sop:'СОП',instruction:'Инструкция',form:'Форма',journal:'Журнал',register:'Реестр',protocol:'Протокол',report:'Отчёт',program:'Программа',admin:'Административный',plan:'План',other:'Прочее'})[doc.doc_type] || doc.doc_type || '—')}</span></div>
       <div class="card-field"><span>Версия</span><span>${esc(doc.version || '—')}</span></div>
+      ${doc.title_uz ? `<div class="card-field"><span>Ўзбекча</span><span>${esc(doc.title_uz)}</span></div>` : ''}
       <div class="card-field"><span>Дата ввода</span><span>${fmtDate(doc.effective_date)}</span></div>
       <div class="card-field"><span>Статус</span><span>${statusLabel[doc.status] || doc.status}</span></div>
       <div class="card-field"><span>Ответственный</span><span>${esc(doc.responsible_role || '—')}</span></div>
@@ -233,8 +234,9 @@ async function goDocCard(docId) {
       ${doc.notes ? `<div class="card-field"><span>Примечание</span><span>${esc(doc.notes)}</span></div>` : ''}
     </div>
 
-    ${(doc.pdf_path || doc.file_path) ? `<div class="action-row doc-files">
-      ${doc.pdf_path ? `<button class="btn-primary" onclick="gdpDocFile('pdf')">📄 Открыть PDF</button>` : ''}
+    ${(doc.pdf_path || doc.file_path || doc.pdf_uz_path) ? `<div class="action-row doc-files">
+      ${doc.pdf_path ? `<button class="btn-primary" onclick="gdpDocFile('pdf')">📄 ${doc.pdf_uz_path ? 'Открыть (рус.)' : 'Открыть PDF'}</button>` : ''}
+      ${doc.pdf_uz_path ? `<button class="btn-secondary" onclick="gdpDocFile('pdf_uz')">📄 Очиш (ўзб.)</button>` : ''}
       ${doc.file_path ? `<button class="btn-secondary" onclick="gdpDocFile('file')">⬇️ Скачать ${/\.xlsx$/i.test(doc.file_path) ? 'Excel' : 'Word'}</button>` : ''}
     </div>` : ''}
 
@@ -1118,11 +1120,11 @@ ${tableHtml}
 // Открыть / скачать файл документа из закрытого хранилища
 async function gdpDocFile(kind) {
   const doc = window.__gdpDoc; if (!doc) return;
-  const path = kind === 'pdf' ? doc.pdf_path : doc.file_path;
+  const path = kind === 'pdf' ? doc.pdf_path : kind === 'pdf_uz' ? doc.pdf_uz_path : doc.file_path;
   if (!path) return;
   const ext = path.split('.').pop();
   const name = `${(doc.doc_code || 'doc').replace(/[\\/]/g, '-')} ${doc.title || ''}`.trim() + '.' + ext;
-  const opts = kind === 'pdf' ? {} : { download: name };
+  const opts = kind.startsWith('pdf') ? {} : { download: name };
   const { data, error } = await sb.storage.from('gdp-docs').createSignedUrl(path, 600, opts);
   if (error || !data?.signedUrl) { alert('Не удалось открыть файл: ' + (error?.message || 'нет ссылки')); return; }
   const tg = window.Telegram?.WebApp;
