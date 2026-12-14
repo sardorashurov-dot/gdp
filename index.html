@@ -51,7 +51,7 @@ function goDocuments() {
     </div>
     <div class="hub-cards">
 
-      <div class="hub-card" onclick="goDocRegistry()">
+      <div class="hub-card" onclick="goDocRegistry(null)">
         <div class="hub-icon">📋</div>
         <div class="hub-label">Реестр документов</div>
         <div class="hub-sub">Ф-УД-01 · Нормативная документация</div>
@@ -84,90 +84,105 @@ function goDocuments() {
 // 3. Ф-УД-01 · РЕЕСТР НОРМАТИВНОЙ ДОКУМЕНТАЦИИ
 // ─────────────────────────────────────────────────────────────
 
-async function goDocRegistry() {
+const DOC_SECTIONS = [
+  ['sop', 'СОП', '📘'], ['instruction', 'Инструкции', '📙'], ['journal', 'Журналы', '📒'],
+  ['form', 'Формы', '📝'], ['protocol', 'Протоколы', '📄'], ['register', 'Реестры', '🗂️'],
+  ['report', 'Отчёты', '📊'], ['plan', 'Планы', '🗓️'], ['program', 'Программы', '📋'],
+  ['admin', 'Административные документы', '🏛️'], ['training', 'Обучение', '🎓'],
+  ['job', 'Должностные инструкции', '👤'], ['validation', 'Квалификация и валидация', '✅'],
+  ['other', 'Прочее', '📁']
+];
+const DOC_STATUS_LABEL = { active: 'Действует', archived: 'Архив', draft: 'Черновик' };
+const DOC_STATUS_CLASS = { active: 'badge-green', archived: 'badge-grey', draft: 'badge-yellow' };
+
+function docSortKey(a, b) {
+  const ka = a.doc_code || '', kb = b.doc_code || '';
+  if (ka && kb) return ka.localeCompare(kb, 'ru', { numeric: true });
+  if (ka || kb) return ka ? -1 : 1;
+  return (a.title || '').localeCompare(b.title || '', 'ru');
+}
+
+function docRowsHtml(list) {
+  return list.map(d => `<tr onclick="goDocCard(${gdpQ(d.id)})" style="cursor:pointer">
+        <td>${esc(d.doc_code || '—')}</td>
+        <td>${esc(d.title)}${d.pdf_path ? ' <span class="badge badge-green">PDF</span>' : ''}</td>
+        <td>${esc(d.version || '—')}</td>
+        <td><span class="badge ${DOC_STATUS_CLASS[d.status] || 'badge-grey'}">${DOC_STATUS_LABEL[d.status] || d.status}</span></td>
+      </tr>`).join('');
+}
+
+function docTableHtml(list) {
+  return `<div class="table-scroll"><table class="data-table">
+      <thead><tr><th>Код</th><th>Название</th><th>Версия</th><th>Статус</th></tr></thead>
+      <tbody>${docRowsHtml(list) || '<tr><td colspan="4" class="empty">Документы не найдены</td></tr>'}</tbody>
+    </table></div>`;
+}
+
+async function goDocRegistry(section) {
+  if (section === undefined) section = window.__docSection || null;
+  window.__docSection = section;
   setScreen('screen-doc-registry', loadingHtml('Загрузка реестра…'));
 
   const { data: docs, error } = await sb
     .from('documents')
-    .select('id, doc_type, doc_code, title, version, effective_date, status, responsible_role, storage_location, pdf_path')
-    .order('doc_type')
-    .order('doc_code');
-
+    .select('id, doc_type, doc_code, title, version, effective_date, status, pdf_path');
   if (error) { showError(error.message); return; }
+  window.__docAll = docs;
 
-  const statusLabel = { active: 'Действует', archived: 'Архив', draft: 'Черновик' };
-  const statusClass = { active: 'badge-green', archived: 'badge-grey', draft: 'badge-yellow' };
-  const typeLabel = {
-    sop: 'СОП', instruction: 'Инструкция', form: 'Формы', journal: 'Журналы',
-    register: 'Реестры', protocol: 'Протоколы', report: 'Отчёты', program: 'Программы',
-    admin: 'Адм.', training: 'Обучение', job: 'ДИ', validation: 'Квалификация', plan: 'Планы', other: 'Прочее'
-  };
+  const addBtn = canEditDocs() ? `<button class="btn-primary" onclick="goDocNew()">+ Новый документ</button>` : '';
 
-  // Группировка по типу
-  const groups = {};
-  for (const d of docs) {
-    const g = d.doc_type || 'other';
-    if (!groups[g]) groups[g] = [];
-    groups[g].push(d);
+  if (section) {
+    const sec = DOC_SECTIONS.find(x => x[0] === section) || [section, section, '📁'];
+    const list = docs.filter(d => (d.doc_type || 'other') === section).sort(docSortKey);
+    window.__docSectionList = list;
+    setScreen('screen-doc-registry', `
+      <div class="screen-header">
+        <button class="btn-back" onclick="window.__docSection=null;goDocRegistry(null)">← Разделы</button>
+        <h2>${sec[2]} ${esc(sec[1])}</h2>
+        ${addBtn}
+      </div>
+      <div class="search-bar">
+        <input type="text" placeholder="Поиск в разделе…" oninput="filterDocRegistry(this.value)" />
+      </div>
+      <div id="doc-registry-wrap">${docTableHtml(list)}</div>
+    `);
+    return;
   }
 
-  let rows = '';
-  for (const [type, list] of Object.entries(groups)) {
-    rows += `<tr class="group-header"><td colspan="6">${typeLabel[type] || type}</td></tr>`;
-    for (const d of list) {
-      rows += `<tr onclick="goDocCard(${gdpQ(d.id)})" style="cursor:pointer">
-        <td>${esc(d.doc_code || '—')}</td>
-        <td>${esc(d.title)}${d.pdf_path ? ' <span class="badge badge-green">PDF</span>' : ''}</td>
-        <td>${esc(d.version || '—')}</td>
-        <td>${fmtDate(d.effective_date)}</td>
-        <td><span class="badge ${statusClass[d.status] || 'badge-grey'}">${statusLabel[d.status] || d.status}</span></td>
-        <td>${esc(d.storage_location || '—')}</td>
-      </tr>`;
-    }
-  }
+  const count = {};
+  docs.forEach(d => { const t = d.doc_type || 'other'; count[t] = (count[t] || 0) + 1; });
+  const known = DOC_SECTIONS.map(x => x[0]);
+  const extra = Object.keys(count).filter(t => !known.includes(t)).map(t => [t, t, '📁']);
+  const cards = [...DOC_SECTIONS, ...extra].filter(x => count[x[0]]).map(([t, label, icon]) => `
+      <div class="hub-card" onclick="goDocRegistry('${t}')">
+        <div class="hub-icon">${icon}</div>
+        <div class="hub-label">${esc(label)}</div>
+        <div class="hub-sub">${count[t]} шт.</div>
+      </div>`).join('');
 
-  const addBtn = canEditDocs()
-    ? `<button class="btn-primary" onclick="goDocNew()">+ Новый документ</button>`
-    : '';
-
-  const html = `
+  setScreen('screen-doc-registry', `
     <div class="screen-header">
       <button class="btn-back" onclick="goDocuments()">← Документы</button>
       <h2>📋 Реестр документов</h2>
       ${addBtn}
     </div>
     <div class="search-bar">
-      <input id="doc-search" type="text" placeholder="Поиск по коду или названию…"
-             oninput="filterDocRegistry(this.value)" />
+      <input type="text" placeholder="Поиск по всем документам…" oninput="filterDocRegistry(this.value)" />
     </div>
-    <div class="table-scroll" id="doc-registry-wrap">
-      <table class="data-table" id="doc-registry-table">
-        <thead>
-          <tr>
-            <th>Код</th>
-            <th>Название</th>
-            <th>Версия</th>
-            <th>Дата ввода</th>
-            <th>Статус</th>
-            <th>Место хранения</th>
-          </tr>
-        </thead>
-        <tbody id="doc-registry-body">${rows || '<tr><td colspan="6" class="empty">Документы не найдены</td></tr>'}</tbody>
-      </table>
-    </div>
+    <div id="doc-registry-wrap"><div class="hub-cards">${window.__docCardsHtml = cards}</div></div>
     <div class="print-actions">
       <button class="btn-secondary" onclick="printDocRegistry()">🖨 Распечатать Ф-УД-01</button>
     </div>
-  `;
-  setScreen('screen-doc-registry', html);
+  `);
 }
 
 function filterDocRegistry(q) {
-  q = q.toLowerCase();
-  document.querySelectorAll('#doc-registry-body tr:not(.group-header)').forEach(tr => {
-    const text = tr.textContent.toLowerCase();
-    tr.style.display = text.includes(q) ? '' : 'none';
-  });
+  q = (q || '').trim().toLowerCase();
+  const wrap = document.getElementById('doc-registry-wrap'); if (!wrap) return;
+  const src = window.__docSection ? (window.__docSectionList || []) : (window.__docAll || []);
+  if (!q && !window.__docSection) { wrap.innerHTML = `<div class="hub-cards">${window.__docCardsHtml || ''}</div>`; return; }
+  const list = src.filter(d => `${d.doc_code || ''} ${d.title || ''}`.toLowerCase().includes(q)).sort(docSortKey);
+  wrap.innerHTML = docTableHtml(list);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -219,7 +234,7 @@ async function goDocCard(docId) {
 
   const html = `
     <div class="screen-header">
-      <button class="btn-back" onclick="goDocRegistry()">← Реестр</button>
+      <button class="btn-back" onclick="goDocRegistry()">← Назад</button>
       <h2>${esc(doc.doc_code || '')} ${esc(doc.title)}</h2>
     </div>
 
