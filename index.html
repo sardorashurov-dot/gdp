@@ -85,11 +85,14 @@ function goDocuments() {
 // ─────────────────────────────────────────────────────────────
 
 const DOC_SECTIONS = [
-  ['sop', 'СОП', '📘'], ['instruction', 'Инструкции', '📙'], ['journal', 'Журналы', '📒'],
-  ['form', 'Формы', '📝'], ['protocol', 'Протоколы', '📄'], ['register', 'Реестры', '🗂️'],
-  ['report', 'Отчёты', '📊'], ['plan', 'Планы', '🗓️'], ['program', 'Программы', '📋'],
-  ['admin', 'Административные документы', '🏛️'], ['training', 'Обучение', '🎓'],
-  ['job', 'Должностные инструкции', '👤'], ['validation', 'Квалификация и валидация', '✅'],
+  ['registry', 'Реестр документов', '📋'],
+  ['admin', 'Административные документы', '🏛️'],
+  ['sop', 'Стандартные операционные процедуры', '📘'],
+  ['form', 'Формы для заполнения', '📝'],
+  ['instruction', 'Инструкции', '📙'],
+  ['job', 'Должностные инструкции', '👤'],
+  ['training', 'Обучение', '🎓'],
+  ['validation', 'Квалификация и валидация', '✅'],
   ['other', 'Прочее', '📁']
 ];
 const DOC_STATUS_LABEL = { active: 'Действует', archived: 'Архив', draft: 'Черновик' };
@@ -239,7 +242,7 @@ async function goDocCard(docId) {
     </div>
 
     <div class="card-section">
-      <div class="card-field"><span>Тип</span><span>${esc(({sop:'СОП',instruction:'Инструкция',form:'Форма',journal:'Журнал',register:'Реестр',protocol:'Протокол',report:'Отчёт',program:'Программа',admin:'Административный',training:'Обучение',job:'Должностная инструкция',validation:'Квалификация / валидация',plan:'План',other:'Прочее'})[doc.doc_type] || doc.doc_type || '—')}</span></div>
+      <div class="card-field"><span>Тип</span><span>${esc(({registry:'Реестр документов',sop:'СОП',instruction:'Инструкция',form:'Форма',admin:'Административный документ',training:'Обучение',job:'Должностная инструкция',validation:'Квалификация / валидация',other:'Прочее'})[doc.doc_type] || doc.doc_type || '—')}</span></div>
       <div class="card-field"><span>Версия</span><span>${esc(doc.version || '—')}</span></div>
       ${doc.title_uz ? `<div class="card-field"><span>Ўзбекча</span><span>${esc(doc.title_uz)}</span></div>` : ''}
       ${doc.object_name ? `<div class="card-field"><span>Объект</span><span>${esc(doc.object_name)}</span></div>` : ''}
@@ -308,9 +311,9 @@ function _renderDocForm(doc) {
       </label>
       <label>Тип *
         <select name="doc_type" required>
-          ${['sop','instruction','form','journal','register','protocol','report','program','admin','training','job','validation','plan','other'].map(t =>
+          ${['registry','admin','sop','form','instruction','job','training','validation','other'].map(t =>
             `<option value="${t}" ${doc?.doc_type === t ? 'selected' : ''}>${
-              {sop:'СОП', instruction:'Инструкция', form:'Форма', journal:'Журнал', register:'Реестр', protocol:'Протокол', report:'Отчёт', program:'Программа', admin:'Административный', training:'Обучение', job:'Должностная инструкция', validation:'Квалификация / валидация', plan:'План', other:'Прочее'}[t]
+              {registry:'Реестр документов', admin:'Административный', sop:'СОП', form:'Форма', instruction:'Инструкция', job:'Должностная инструкция', training:'Обучение', validation:'Квалификация / валидация', other:'Прочее'}[t]
             }</option>`
           ).join('')}
         </select>
