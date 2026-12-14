@@ -100,7 +100,7 @@ async function goDocRegistry() {
   const typeLabel = {
     sop: 'СОП', instruction: 'Инструкция', form: 'Формы', journal: 'Журналы',
     register: 'Реестры', protocol: 'Протоколы', report: 'Отчёты', program: 'Программы',
-    admin: 'Адм.', training: 'Обучение', plan: 'Планы', other: 'Прочее'
+    admin: 'Адм.', training: 'Обучение', job: 'ДИ', plan: 'Планы', other: 'Прочее'
   };
 
   // Группировка по типу
@@ -224,7 +224,7 @@ async function goDocCard(docId) {
     </div>
 
     <div class="card-section">
-      <div class="card-field"><span>Тип</span><span>${esc(({sop:'СОП',instruction:'Инструкция',form:'Форма',journal:'Журнал',register:'Реестр',protocol:'Протокол',report:'Отчёт',program:'Программа',admin:'Административный',training:'Обучение',plan:'План',other:'Прочее'})[doc.doc_type] || doc.doc_type || '—')}</span></div>
+      <div class="card-field"><span>Тип</span><span>${esc(({sop:'СОП',instruction:'Инструкция',form:'Форма',journal:'Журнал',register:'Реестр',protocol:'Протокол',report:'Отчёт',program:'Программа',admin:'Административный',training:'Обучение',job:'Должностная инструкция',plan:'План',other:'Прочее'})[doc.doc_type] || doc.doc_type || '—')}</span></div>
       <div class="card-field"><span>Версия</span><span>${esc(doc.version || '—')}</span></div>
       ${doc.title_uz ? `<div class="card-field"><span>Ўзбекча</span><span>${esc(doc.title_uz)}</span></div>` : ''}
       <div class="card-field"><span>Дата ввода</span><span>${fmtDate(doc.effective_date)}</span></div>
@@ -290,9 +290,9 @@ function _renderDocForm(doc) {
       </label>
       <label>Тип *
         <select name="doc_type" required>
-          ${['sop','instruction','form','journal','register','protocol','report','program','admin','training','plan','other'].map(t =>
+          ${['sop','instruction','form','journal','register','protocol','report','program','admin','training','job','plan','other'].map(t =>
             `<option value="${t}" ${doc?.doc_type === t ? 'selected' : ''}>${
-              {sop:'СОП', instruction:'Инструкция', form:'Форма', journal:'Журнал', register:'Реестр', protocol:'Протокол', report:'Отчёт', program:'Программа', admin:'Административный', training:'Обучение', plan:'План', other:'Прочее'}[t]
+              {sop:'СОП', instruction:'Инструкция', form:'Форма', journal:'Журнал', register:'Реестр', protocol:'Протокол', report:'Отчёт', program:'Программа', admin:'Административный', training:'Обучение', job:'Должностная инструкция', plan:'План', other:'Прочее'}[t]
             }</option>`
           ).join('')}
         </select>
