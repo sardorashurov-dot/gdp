@@ -234,9 +234,10 @@ async function goDocCard(docId) {
       ${doc.notes ? `<div class="card-field"><span>Примечание</span><span>${esc(doc.notes)}</span></div>` : ''}
     </div>
 
-    ${(doc.pdf_path || doc.file_path || doc.pdf_uz_path) ? `<div class="action-row doc-files">
+    ${(doc.pdf_path || doc.file_path || doc.pdf_uz_path || doc.extra_path) ? `<div class="action-row doc-files">
       ${doc.pdf_path ? `<button class="btn-primary" onclick="gdpDocFile('pdf')">📄 ${doc.pdf_uz_path ? 'Открыть (рус.)' : 'Открыть PDF'}</button>` : ''}
       ${doc.pdf_uz_path ? `<button class="btn-secondary" onclick="gdpDocFile('pdf_uz')">📄 Очиш (ўзб.)</button>` : ''}
+      ${doc.extra_path ? `<button class="btn-secondary" onclick="gdpDocFile('extra')">🗺️ ${esc(doc.extra_label || 'Приложение')}</button>` : ''}
       ${doc.file_path ? `<button class="btn-secondary" onclick="gdpDocFile('file')">⬇️ Скачать ${/\.xlsx$/i.test(doc.file_path) ? 'Excel' : 'Word'}</button>` : ''}
     </div>` : ''}
 
@@ -1120,11 +1121,11 @@ ${tableHtml}
 // Открыть / скачать файл документа из закрытого хранилища
 async function gdpDocFile(kind) {
   const doc = window.__gdpDoc; if (!doc) return;
-  const path = kind === 'pdf' ? doc.pdf_path : kind === 'pdf_uz' ? doc.pdf_uz_path : doc.file_path;
+  const path = kind === 'pdf' ? doc.pdf_path : kind === 'pdf_uz' ? doc.pdf_uz_path : kind === 'extra' ? doc.extra_path : doc.file_path;
   if (!path) return;
   const ext = path.split('.').pop();
   const name = `${(doc.doc_code || 'doc').replace(/[\\/]/g, '-')} ${doc.title || ''}`.trim() + '.' + ext;
-  const opts = kind.startsWith('pdf') ? {} : { download: name };
+  const opts = (kind.startsWith('pdf') || kind === 'extra') ? {} : { download: name };
   const { data, error } = await sb.storage.from('gdp-docs').createSignedUrl(path, 600, opts);
   if (error || !data?.signedUrl) { alert('Не удалось открыть файл: ' + (error?.message || 'нет ссылки')); return; }
   const tg = window.Telegram?.WebApp;
