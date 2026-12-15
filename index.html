@@ -16657,7 +16657,7 @@ document.addEventListener('DOMContentLoaded', initApp);
     const sigHtml = sigs.map(s => {
       const png = sg[s.staff_id]; const src = png ? 'data:image/png;base64,' + btoa(String.fromCharCode(...png)) : '';
       return `<div class="od-sig">${src ? `<img src="${src}">` : '<span style="width:90px;color:var(--ink3);font-size:12px">нет образца</span>'}
-        <div><b style="font-size:14px">${esc(s.staff_name)}</b><br><small>${esc(s.role_label)} · ${dmy(s.sign_date)}${s.body_hash === hash ? '' : ' · ⚠ текст изменён после подписи'}</small></div></div>`;
+        <div><b style="font-size:14px">${esc(s.staff_name)}</b><br><small>${esc(s.role_label)} · ${dmy(s.sign_date)}${s.body_hash === hash ? '' : ' · ⚠ текст изменён после подписи'}</small></div>${canEdit() ? `<button class="od-btn bad" style="margin-left:auto;padding:6px 10px" onclick="unsignOform(${Q(s.id)},${Q(id)})">Снять подпись</button>` : ''}</div>`;
     }).join('') || '<small style="color:var(--ink3)">Подписей нет</small>';
     const locked = sigs.length > 0, mine = sigs.some(s => s.staff_id === window.__gdpStaffId);
     const roleOpts = (((defOf(d.form_code) || {}).roles) || ROLES).map(r => `<option>${esc(r)}</option>`).join('');
@@ -16694,6 +16694,13 @@ document.addEventListener('DOMContentLoaded', initApp);
     if (r.error) { btn.disabled = false; return showError(r.error.message); }
     await sb.from('doc_drafts').update({ status: 'signed' }).eq('id', id);
     goOformCard(id);
+  };
+
+  window.unsignOform = async function (sigId, docId) {
+    if (!confirm('Снять эту подпись? Подпись будет удалена. Если подписей не останется, документ снова можно будет править (дату, текст), а потом подписать заново с верными данными.')) return;
+    const r = await sb.rpc('remove_doc_signature', { p_id: sigId });
+    if (r.error) return showError(r.error.message.includes('function') ? 'Нужно один раз выполнить файл 11_unsign.sql в Supabase' : r.error.message);
+    goOformCard(docId);
   };
 
   window.copyOform = async function (id) {
