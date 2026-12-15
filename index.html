@@ -16535,6 +16535,10 @@ document.addEventListener('DOMContentLoaded', initApp);
   window.signOform = async function (id) {
     const date = document.getElementById('od-sdate').value; if (!date) return showError('Укажите дату подписи');
     const btn = document.getElementById('od-sign'); btn.disabled = true;
+    { const dd = (await sb.from('doc_drafts').select('form_code,body').eq('id', id).single()).data, df = dd && defOf(dd.form_code);
+      if (df) { let dt = {}; try { dt = JSON.parse(dd.body || '{}'); } catch (e) {}
+        const empty = df.blocks.filter(b => b.t === 'tbl' && !(dt[b.k] || []).length).map(b => b.label);
+        if (empty.length && !confirm('В документе пустые таблицы: ' + empty.join(', ') + '. После подписи текст заблокируется. Подписать всё равно?')) { btn.disabled = false; return; } } }
     const sg = await window.gdpSignatures([window.__gdpStaffId]);
     if (!sg[window.__gdpStaffId] && !confirm('У вас не загружен образец подписи (меню → подпись). Подписать без изображения?')) { btn.disabled = false; return; }
     const d = (await sb.from('doc_drafts').select('body').eq('id', id).single()).data;
@@ -16566,8 +16570,7 @@ document.addEventListener('DOMContentLoaded', initApp);
       return `<tr><td>${esc(s.role_label)}</td><td>${esc(s.staff_name)}</td><td style="height:44px">${png ? `<img style="height:36px" src="data:image/png;base64,${btoa(String.fromCharCode(...png))}">` : ''}</td><td>${dmy(s.sign_date)}</td></tr>`; }).join('');
     const def = defOf(d.form_code); let data = {}; if (def) { try { data = JSON.parse(d.body || '{}'); } catch (e) {} }
     const main = def ? defPrintHtml(def, d.form_code, d, data) : `<div class="hd"><span>${esc(window.__gdpOrgName || '')}</span><span>${esc(d.form_code || '')}</span></div><h1>${esc(d.title)}</h1><div style="text-align:right;font-size:11pt">Дата: ${dmy(d.doc_date)}</div><div class="bd">${esc(d.body)}</div>`;
-    const win = window.open('', '_blank'); if (!win) return showError('Разрешите всплывающие окна');
-    win.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${esc(d.title)}</title><style>
+    const docHtml = `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${esc(d.title)}</title><style>
       @page{size:A4 ${def && def.landscape ? 'landscape' : 'portrait'};margin:12mm}
       body{font:11pt 'Times New Roman',serif;margin:0;color:#000} h1{font-size:15pt;text-align:center;margin:14px 0}
       .hd{display:flex;justify-content:space-between;font-size:11pt} .bd{white-space:pre-wrap;line-height:1.45;margin:14px 0 22px}
@@ -16575,8 +16578,19 @@ document.addEventListener('DOMContentLoaded', initApp);
       .fl{width:32%;font-weight:700} .sec{font-weight:700;background:#eee} .tl{font-weight:700;margin:12px 0 4px} thead{display:table-header-group}</style></head><body>
       ${main}
       ${rows ? `<table style="margin-top:14px"><tr><th>Роль</th><th>ФИО</th><th>Подпись</th><th>Дата</th></tr>${rows}</table>` : ''}
-      </body></html>`);
-    win.document.close(); setTimeout(() => win.print(), 300);
+      </body></html>`;
+    const old = document.getElementById('od-pv'); if (old) old.remove();
+    const ov = document.createElement('div'); ov.id = 'od-pv';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#F1F3F8;display:flex;flex-direction:column;padding-top:var(--gdp-top,0px)';
+    ov.innerHTML = `<div style="display:flex;gap:8px;padding:10px 12px;background:#fff;border-bottom:1px solid #E3E7F1;flex-wrap:wrap">
+      <button class="od-btn" id="od-pv-print">Печать</button><button class="od-btn sec" id="od-pv-dl">Скачать файл</button><button class="od-btn sec" id="od-pv-x">Закрыть</button></div>
+      <iframe id="od-pv-fr" style="flex:1;border:0;background:#fff;width:100%"></iframe>`;
+    document.body.appendChild(ov);
+    const fr = document.getElementById('od-pv-fr'); fr.srcdoc = docHtml;
+    document.getElementById('od-pv-x').onclick = () => ov.remove();
+    document.getElementById('od-pv-print').onclick = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { showError('Печать недоступна в этом окне — нажмите «Скачать файл» и откройте его в браузере'); } };
+    document.getElementById('od-pv-dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([docHtml], { type: 'text/html;charset=utf-8' }));
+      a.download = (d.form_code || 'document').replace(/[^\wА-Яа-я.-]+/g, '_') + '_' + (d.doc_date || '') + '.html'; document.body.appendChild(a); a.click(); a.remove(); };
   };
 })();
 
