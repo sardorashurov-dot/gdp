@@ -16333,6 +16333,73 @@ window.goHome = () => { navTo('home'); if (typeof loadHomeStats === 'function') 
 document.addEventListener('DOMContentLoaded', initApp);
 </script>
 <script>
+/* Заполнение ваших Word-бланков (.docx) в браузере: шаблон остаётся как есть, меняются только ячейки/строки и подписи */
+(function () {
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const MONTHS = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+  const kids = (el, n) => [...el.children].filter(c => c.localName === n && c.namespaceURI === W);
+  const mk = (doc, n) => doc.createElementNS(W, 'w:' + n);
+  const fmtLong = iso => { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `«${d}» ${MONTHS[+m - 1]} ${y} г.`; };
+  const fmtShort = iso => iso ? iso.split('-').reverse().join('.') : '';
+
+  function mkRun(doc, text, rPr) {
+    const r = mk(doc, 'r'); if (rPr) r.appendChild(rPr.cloneNode(true));
+    String(text).split('\n').forEach((line, i) => { if (i) r.appendChild(mk(doc, 'br')); const t = mk(doc, 't'); t.setAttribute('xml:space', 'preserve'); t.textContent = line; r.appendChild(t); });
+    return r;
+  }
+  function baseRPr(p) { const ppr = kids(p, 'pPr')[0]; let rp = ppr && kids(ppr, 'rPr')[0];
+    const r0 = p.getElementsByTagNameNS(W, 'r')[0]; const rr = r0 && kids(r0, 'rPr')[0];
+    const src = rr || rp; if (!src) return null; const c = src.cloneNode(true); [...c.children].forEach(x => { if (['u', 'w', 'b'].includes(x.localName) && !rr) c.removeChild(x); }); return c; }
+  function clearP(p) { [...p.children].forEach(c => { if (c.localName !== 'pPr') p.removeChild(c); }); }
+  function setP(doc, p, text, rPr) { const rp = rPr || baseRPr(p); clearP(p); p.appendChild(mkRun(doc, text, rp)); return p; }
+  function setCell(doc, tc, text, opt = {}) {
+    const ps = kids(tc, 'p'); const rp = baseRPr(ps[ps.length - 1]);
+    if (opt.append) { const np = mk(doc, 'p'); const ppr = kids(ps[ps.length - 1], 'pPr')[0]; if (ppr) np.appendChild(ppr.cloneNode(true)); np.appendChild(mkRun(doc, text, rp)); tc.appendChild(np); return; }
+    ps.slice(1).forEach(p => tc.removeChild(p)); setP(doc, ps[0], text, rp);
+  }
+  const rowCells = tr => kids(tr, 'tc');
+  const cloneRowClear = (doc, tr) => { const c = tr.cloneNode(true); rowCells(c).forEach(tc => { const ps = kids(tc, 'p'); ps.slice(1).forEach(p => tc.removeChild(p)); if (ps[0]) clearP(ps[0]); }); return c; };
+
+  // подпись-картинка
+  function pngSize(b) { const dv = new DataView(b.buffer, b.byteOffset); return [dv.getUint32(16), dv.getUint32(20)]; }
+  function mkImgRun(doc, ctx, png, hEmu) {
+    const [w, h] = pngSize(png); const n = ++ctx.imgN, rid = 'rIdSig' + n, cy = hEmu, cx = Math.round(cy * w / h);
+    ctx.zip.file(`word/media/sig${n}.png`, png); ctx.rels.push(`<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/sig${n}.png"/>`);
+    const xml = `<w:r xmlns:w="${W}"><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${9000 + n}" name="Подпись ${n}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="sig${n}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rid}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+    return doc.importNode(new DOMParser().parseFromString(xml, 'application/xml').documentElement, true);
+  }
+  // строка подписи в абзаце: «Роль   ФИО   [подпись]   дата»
+  function sigLine(doc, ctx, p, s, png) {
+    const rp = baseRPr(p); clearP(p);
+    p.appendChild(mkRun(doc, `${s.role_label}:   ${s.staff_name}   `, rp));
+    if (png) { p.appendChild(mkImgRun(doc, ctx, png, 320040)); }
+    p.appendChild(mkRun(doc, `   ${fmtShort(s.sign_date)}`, rp));
+  }
+  const surname = n => (String(n || '').trim().split(/\s+/)[0] || '').toLowerCase();
+
+  async function build(tplBuf, ctxIn, fill) {
+    const zip = await JSZip.loadAsync(tplBuf);
+    const xmlStr = await zip.file('word/document.xml').async('string');
+    const doc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+    const body = doc.getElementsByTagNameNS(W, 'body')[0];
+    const tbls = kids(body, 'tbl'), paras = kids(body, 'p');
+    const ctx = { zip, imgN: 0, rels: [], doc, body, tbls, paras, ...ctxIn };
+    const slotP = {}; // абзацы для подписей по ролям — фиксируем до изменений
+    fill(ctx, { W, kids, mk, setCell, setP, cloneRowClear, mkRun, sigLine, fmtLong, fmtShort, surname, mkImgRun, rowCells, slotP });
+    let out = new XMLSerializer().serializeToString(doc.documentElement);
+    if (!out.startsWith('<?xml')) out = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + out;
+    zip.file('word/document.xml', out);
+    if (ctx.rels.length) {
+      let rels = await zip.file('word/_rels/document.xml.rels').async('string'); rels = rels.replace('</Relationships>', ctx.rels.join('') + '</Relationships>'); zip.file('word/_rels/document.xml.rels', rels);
+      let ct = await zip.file('[Content_Types].xml').async('string'); if (!/Extension="png"/i.test(ct)) { ct = ct.replace(/<Default /, '<Default Extension="png" ContentType="image/png"/><Default '); zip.file('[Content_Types].xml', ct); }
+    }
+    return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+  }
+  window.GDPDocx = { build, fmtLong, fmtShort, surname };
+})();
+
+</script>
+<script>
 /* ============================================================
    Оформление документов — общий раздел (редактирование, подпись, дата документа, печать)
    Таблицы: doc_drafts, doc_signatures (см. 10_doc_drafts.sql)
@@ -16465,6 +16532,77 @@ document.addEventListener('DOMContentLoaded', initApp);
   const wrap = h => `${css}<div class="od-wrap">${h}</div>`;
   const back = () => { if (typeof openModule === 'function') { try { show('home'); } catch (e) {} } };
 
+
+  /* ───── Заполнение ваших Word-бланков ───── */
+  function placeSigs(ctx, H, slots) {
+    const used = {}, extra = [];
+    ctx.sigs.forEach(sg => { const key = sg.role_label in slots ? sg.role_label : ('*' in slots ? '*' : null);
+      if (!key) { extra.push(sg); return; }
+      const p0 = slots[key]; if (!used[key]) { used[key] = p0; H.sigLine(ctx.doc, ctx, p0, sg, sg.png); }
+      else { const np = used[key].cloneNode(true); used[key].parentNode.insertBefore(np, used[key].nextSibling); used[key] = np; H.sigLine(ctx.doc, ctx, np, sg, sg.png); } });
+    appendSigs(ctx, H, extra);
+  }
+  function appendSigs(ctx, H, list) { const sect = H.kids(ctx.body, 'sectPr')[0];
+    list.forEach(sg => { const p = H.mk(ctx.doc, 'p'); ctx.body.insertBefore(p, sect || null); H.sigLine(ctx.doc, ctx, p, sg, sg.png); }); }
+  function fillTableRows(ctx, H, trs, items, cols) { // trs — готовые строки; лишние добавляются копией последней
+    items.forEach((it, i) => { let tr = trs[i]; if (!tr) { tr = H.cloneRowClear(ctx.doc, trs[trs.length - 1]); trs[trs.length - 1].parentNode.insertBefore(tr, trs[trs.length - 1].nextSibling); trs.push(tr); }
+      const tcs = H.rowCells(tr); cols.forEach((k, ci) => { if (it[k] && tcs[ci]) H.setCell(ctx.doc, tcs[ci], String(it[k])); }); });
+  }
+  const TPL = {
+    'Ф-СМ-01/2': { tpl: 'sm01-2.docx', roles: ['Руководитель группы', 'Член группы', 'Утверждаю', 'Составил'], fill(ctx, H) {
+      const t1 = H.kids(ctx.tbls[1], 'tr')[0], c = H.rowCells(t1);
+      if (ctx.data.inspNo) H.setCell(ctx.doc, c[0], ctx.data.inspNo); if (ctx.d.doc_date) H.setCell(ctx.doc, c[2], H.fmtShort(ctx.d.doc_date));
+      const trs = H.kids(ctx.tbls[2], 'tr'), rows = ctx.data.rows || [];
+      rows.forEach((r, i) => { const tr = trs[3 + i]; if (!tr || r.sec) return; const tcs = H.rowCells(tr); if (tcs.length < 10) return;
+        ['c1', 'c2', 'c3', 'c4', 'c5', 'remark'].forEach((k, j) => { if (r[k]) H.setCell(ctx.doc, tcs[4 + j], r[k]); }); });
+      placeSigs(ctx, H, { '*': ctx.paras[5] }); } },
+    'Ф-СМ-01/3': { tpl: 'sm01-3.docx', roles: ['Руководитель группы', 'Член группы', 'Ответственный за процесс', 'Утверждаю'], fill(ctx, H) {
+      const D = ctx.data, T = H.kids(ctx.tbls[1], 'tr'), r0 = H.rowCells(T[0]);
+      if (D.process) H.setCell(ctx.doc, r0[0], D.process, { append: true }); if (ctx.d.doc_date) H.setCell(ctx.doc, r0[1], 'Дата: ' + H.fmtLong(ctx.d.doc_date));
+      const left = ctx.sigs.slice();
+      const inCell = (tr, fio) => { const i = left.findIndex(sg => H.surname(sg.staff_name) && H.surname(sg.staff_name) === H.surname(fio)); if (i < 0) return;
+        const sg = left.splice(i, 1)[0]; const tc = H.rowCells(tr)[2]; if (tc && sg.png) { const p = H.kids(tc, 'p')[0]; p.appendChild(H.mkImgRun(ctx.doc, ctx, sg.png, 300000)); } };
+      const g = [T[3]]; fillTableRows(ctx, H, g, D.group || [], ['fio', 'status']);   // строки группы (последняя копируется)
+      (D.group || []).forEach((it, i) => inCell(g[i], it.fio));
+      const rr = [T[7], T[8]]; fillTableRows(ctx, H, rr, D.resp || [], ['fio', 'pos']);
+      (D.resp || []).forEach((it, i) => inCell(rr[i], it.fio));
+      const cnt = H.rowCells(T[10])[0]; H.setCell(ctx.doc, cnt, `Выявленные несоответствия: Всего - ${D.total || ''}; Критичные несоответствия - ${D.crit || ''}; Несоответствия - ${D.major || ''}, Незначительные несоответствия - ${D.minor || ''}`);
+      fillTableRows(ctx, H, [T[14], T[15], T[16], T[18], T[19]], D.finds || [], ['sec', 'sop', 'st', 'rem']);
+      appendSigs(ctx, H, left); } },
+    'Ф-УО-01': { tpl: 'uo01.docx', roles: ['Лицо, обнаружившее отклонение', 'Регистрация (ответственное лицо)', 'Утверждаю'], fill(ctx, H) {
+      const D = ctx.data, T = H.kids(ctx.tbls[0], 'tr'); const C = i => H.rowCells(T[i]);
+      if (D.no) H.setP(ctx.doc, ctx.paras[0], '№ ' + D.no);
+      if (D.tFix) H.setCell(ctx.doc, C(0)[2], D.tFix); if (D.tOrig) H.setCell(ctx.doc, C(1)[2], D.tOrig);
+      [['obj', 2], ['resp', 3], ['finder', 4]].forEach(([k, i]) => { if (D[k]) H.setCell(ctx.doc, C(i)[1], D[k]); });
+      [['desc', 5], ['ops', 6], ['docs', 7], ['involved', 8]].forEach(([k, i]) => { if (D[k]) H.setCell(ctx.doc, C(i)[0], D[k], { append: true }); });
+      placeSigs(ctx, H, { 'Лицо, обнаружившее отклонение': ctx.paras[5], 'Регистрация (ответственное лицо)': ctx.paras[11], 'Утверждаю': ctx.paras[11] }); } },
+    'Ф-УО-01/4': { tpl: 'uo01-4.docx', roles: ['Утверждаю', 'Разработал', 'Согласовал', 'Контроль устранения'], fill(ctx, H) {
+      const D = ctx.data; if (D.approver) H.setP(ctx.doc, ctx.paras[2], D.approver); if (ctx.d.doc_date) H.setP(ctx.doc, ctx.paras[4], 'Дата составления ' + H.fmtLong(ctx.d.doc_date));
+      const trs = H.kids(ctx.tbls[0], 'tr').slice(2); fillTableRows(ctx, H, trs, D.rows || [], ['n', 'desc', 'clause', 'cls', 'cause', 'act', 'due', 'prev', 'who', 'done']);
+      placeSigs(ctx, H, { 'Утверждаю': ctx.paras[2], 'Разработал': ctx.paras[7], 'Согласовал': ctx.paras[10], 'Контроль устранения': ctx.paras[15] }); } }
+  };
+  Object.keys(TPL).forEach(k => Object.assign(DEFS[k], TPL[k]));
+  const safeName = t => String(t).replace(/[^\wА-Яа-яЁё .\-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  window.exportOform = async function (id) {
+    const btn = document.getElementById('od-dl'); if (btn) { btn.disabled = true; btn.textContent = 'Формирую…'; }
+    try {
+      const [dr, sr] = await Promise.all([sb.from('doc_drafts').select('*').eq('id', id).single(), sb.from('doc_signatures').select('*').eq('doc_id', id).order('created_at')]);
+      if (dr.error) throw new Error(dr.error.message); const d = dr.data, def = defOf(d.form_code); if (!def || !def.tpl) throw new Error('Для этой формы нет шаблона Word');
+      let data = {}; try { data = JSON.parse(d.body || '{}'); } catch (e) {}
+      const sigs = sr.data || [], pngs = await window.gdpSignatures(sigs.map(x => x.staff_id)); sigs.forEach(x => { x.png = pngs[x.staff_id] || null; });
+      const resp = await fetch(new URL('templates/' + def.tpl, document.baseURI)); if (!resp.ok) throw new Error('Не найден шаблон ' + def.tpl);
+      if (!window.JSZip) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = new URL('jszip.min.js', document.baseURI).href; sc.onload = ok; sc.onerror = () => no(new Error('Не загрузился JSZip')); document.head.appendChild(sc); });
+      const bytes = await window.GDPDocx.build(await resp.arrayBuffer(), { data, d, sigs }, (ctx, H) => def.fill(ctx, H));
+      const name = safeName(`${d.form_code.replace('/', '-')} ${d.title}`) + '.docx', mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      const tg = window.Telegram && window.Telegram.WebApp;
+      if (tg && tg.initData && tg.openLink) {
+        const path = `${window.__gdpOrgId}/out/${id}.docx`; const up = await sb.storage.from('gdp-docs').upload(path, new Blob([bytes], { type: mime }), { contentType: mime, upsert: true });
+        if (up.error) throw new Error(up.error.message); const u = await sb.storage.from('gdp-docs').createSignedUrl(path, 600, { download: name }); if (u.error) throw new Error(u.error.message); tg.openLink(u.data.signedUrl);
+      } else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: mime })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+    } catch (e) { showError(e.message || String(e)); }
+    if (btn) { btn.disabled = false; btn.textContent = 'Скачать Word (.docx)'; }
+  };
+
   window.goOformlenie = async function () {
     setScreen('screen-oform', wrap(loadingHtml('Загрузка документов…')));
     const { data, error } = await sb.from('doc_drafts').select('id,form_code,title,doc_date,status').order('doc_date', { ascending: false, nullsFirst: true });
@@ -16513,7 +16651,7 @@ document.addEventListener('DOMContentLoaded', initApp);
         <div><b style="font-size:14px">${esc(s.staff_name)}</b><br><small>${esc(s.role_label)} · ${dmy(s.sign_date)}${s.body_hash === hash ? '' : ' · ⚠ текст изменён после подписи'}</small></div></div>`;
     }).join('') || '<small style="color:var(--ink3)">Подписей нет</small>';
     const locked = sigs.length > 0, mine = sigs.some(s => s.staff_id === window.__gdpStaffId);
-    const roleOpts = ROLES.map(r => `<option>${esc(r)}</option>`).join('');
+    const roleOpts = (((defOf(d.form_code) || {}).roles) || ROLES).map(r => `<option>${esc(r)}</option>`).join('');
     setScreen('screen-oform', wrap(`<div class="od-top"><button class="od-back" onclick="goOformlenie()">←</button><h2>${esc(d.title)}</h2></div>
       <small style="color:var(--ink2)">${esc(d.form_code || 'без формы')} · дата документа: ${dmy(d.doc_date)}</small>
       <div class="od-card" style="cursor:default;margin-top:12px;line-height:1.5;font-size:14.5px;overflow-x:auto">${cardBody(d)}</div>
@@ -16526,7 +16664,7 @@ document.addEventListener('DOMContentLoaded', initApp);
       <div class="od-bar">
         ${!locked && canEdit() ? `<button class="od-btn sec" onclick="goOformEdit(${Q(id)})">Редактировать</button>` : ''}
         ${locked && canEdit() ? `<button class="od-btn sec" onclick="copyOform(${Q(id)})">Создать копию для правки</button>` : ''}
-        <button class="od-btn" onclick="printOform(${Q(id)})">Печать / PDF</button>
+        ${defOf(d.form_code) && defOf(d.form_code).tpl ? `<button class="od-btn" id="od-dl" onclick="exportOform(${Q(id)})">Скачать Word (.docx)</button>` : `<button class="od-btn" onclick="printOform(${Q(id)})">Печать / PDF</button>`}
         ${!locked && canEdit() ? `<button class="od-btn bad" onclick="delOform(${Q(id)})">Удалить</button>` : ''}
       </div>`));
     show('screen-oform');
