@@ -16628,7 +16628,7 @@ document.addEventListener('DOMContentLoaded', initApp);
 
   window.goOformEdit = async function (id) {
     let d = { form_code: '', title: '', doc_date: '', body: '' };
-    if (id) { const r = await sb.from('doc_drafts').select('*').eq('id', id).single(); if (r.error) return showError(r.error.message); d = r.data; }
+    if (id) { const c = (window.__odCache || {})[id]; if (c) d = c; else { setScreen('screen-oform', wrap(loadingHtml('Загрузка…'))); const r = await sb.from('doc_drafts').select('*').eq('id', id).single(); if (r.error) return showError(r.error.message); d = r.data; } }
     const def = defOf(d.form_code); let data = {}, text = '';
     if (def) { try { data = JSON.parse(d.body || '{}'); } catch (e) { data = {}; } data.__def = 1; } else text = d.body;
     window.__od = { id: id || '', form: d.form_code || '', title: d.title, date: d.doc_date || '', data, text };
@@ -16642,6 +16642,7 @@ document.addEventListener('DOMContentLoaded', initApp);
     const r = id ? await sb.from('doc_drafts').update(v).eq('id', id).select('id').single()
                  : await sb.from('doc_drafts').insert({ ...v, org_id: window.__gdpOrgId, created_by: window.__gdpStaffId }).select('id').single();
     if (r.error) { btn.disabled = false; return showError(r.error.message); }
+    if (window.__odCache) delete window.__odCache[r.data.id];
     goOformCard(r.data.id);
   };
 
@@ -16654,10 +16655,11 @@ document.addEventListener('DOMContentLoaded', initApp);
     const [dr, sr] = await Promise.all([sb.from('doc_drafts').select('*').eq('id', id).single(), sb.from('doc_signatures').select('*').eq('doc_id', id).order('created_at')]);
     if (dr.error) return showError(dr.error.message);
     const d = dr.data, sigs = sr.data || [], hash = await sha(d.body);
-    const sg = await window.gdpSignatures(sigs.map(s => s.staff_id));
+    (window.__odCache = window.__odCache || {})[id] = d;
+    const sg = {};
     const sigHtml = sigs.map(s => {
       const png = sg[s.staff_id]; const src = png ? pngUrl(png) : '';
-      return `<div class="od-sig">${src ? `<img src="${src}">` : '<span style="width:90px;color:var(--ink3);font-size:12px">нет образца</span>'}
+      return `<div class="od-sig"><span class="od-sigph" data-st="${s.staff_id}" style="display:inline-block;min-width:90px;color:var(--ink3);font-size:12px">…</span>
         <div><b style="font-size:14px">${esc(s.staff_name)}</b><br><small>${esc(s.role_label)} · ${dmy(s.sign_date)}${s.body_hash === hash ? '' : ' · ⚠ текст изменён после подписи'}</small></div>${canEdit() ? `<button class="od-btn bad" style="margin-left:auto;padding:6px 10px" onclick="unsignOform(${Q(s.id)},${Q(id)})">Снять подпись</button>` : ''}</div>`;
     }).join('') || '<small style="color:var(--ink3)">Подписей нет</small>';
     const locked = sigs.length > 0, mine = sigs.some(s => s.staff_id === window.__gdpStaffId);
@@ -16678,6 +16680,7 @@ document.addEventListener('DOMContentLoaded', initApp);
         ${canEdit() ? `<button class="od-btn bad" onclick="delOform(${Q(id)})">Удалить</button>` : ''}
       </div>`));
     show('screen-oform');
+    window.gdpSignatures(sigs.map(x => x.staff_id)).then(m => document.querySelectorAll('.od-sigph').forEach(el => { const png = m[el.dataset.st]; el.outerHTML = png ? `<img src="${pngUrl(png)}">` : '<span style="width:90px;color:var(--ink3);font-size:12px">нет образца</span>'; })).catch(() => {});
   };
 
   window.signOform = async function (id) {
