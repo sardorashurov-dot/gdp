@@ -15451,6 +15451,14 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
     page.drawText(text, { x: x0 + (x1 - x0 - tw) / 2, y, size: s, font });
   }
 
+  // галочка «выполнено» — рисуем линиями, чтобы не зависеть от шрифта
+  function check(page, x0, top, x1, bottom, H) {
+    const cx = (x0 + x1) / 2, cy = H - (top + bottom) / 2, k = Math.min(5, (bottom - top) / 3.2);
+    const c = window.PDFLib.rgb(0.04, 0.16, 0.56);
+    page.drawLine({ start: { x: cx - k, y: cy }, end: { x: cx - k * 0.3, y: cy - k * 0.8 }, thickness: 1.4, color: c });
+    page.drawLine({ start: { x: cx - k * 0.3, y: cy - k * 0.8 }, end: { x: cx + k * 1.1, y: cy + k * 0.9 }, thickness: 1.4, color: c });
+  }
+
   async function blankBytes(path) {
     const { data, error } = await sb.storage.from('gdp-docs').download(`${ORGP()}/${path}`);
     if (error) throw new Error('бланк формы: ' + error.message);
@@ -15511,6 +15519,7 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
           cell(pg, font, shortName(r.recorded_by_name), C[5], t, C[6], b, H, 9.5);
           const out_ = r.temp_in_range === false ? 'Отклонение' : '';
           cell(pg, font, r.notes || out_, C[6], t, C[7], b, H, 8);
+          check(pg, C[7], t, C[8], b, H);
           const im = sigImg[r.recorded_by];
           if (im) {                                          // роспись вписываем в ячейку с полями
             const cw = C[9] - C[8] - 6, ch = b - t - 3, k = Math.min(cw / im.width, ch / im.height);
