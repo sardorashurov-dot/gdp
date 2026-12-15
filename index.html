@@ -16410,7 +16410,7 @@ document.addEventListener('DOMContentLoaded', initApp);
   const dmy = d => d ? d.split('-').reverse().join('.') : '—';
   const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2,'0')).join('');
   const ROLES = ['Составил', 'Проверил', 'Согласовал', 'Утверждаю', 'Руководитель группы', 'Член группы', 'Ознакомлен'];
-  const FORMS_X = ['', 'Приказ', 'Протокол', 'Акт', 'Другое']; let FORMS = FORMS_X;
+  const FORMS_X = ['']; let FORMS = FORMS_X;
   const canEdit = () => ['admin', 'quality_director', 'warehouse_manager'].includes(window.__gdpRole);
   const css = `<style>
   .od-wrap{padding:14px 14px 90px;max-width:760px;margin:0 auto}
@@ -16513,7 +16513,7 @@ document.addEventListener('DOMContentLoaded', initApp);
   const FORM_NAMES = {}; try { JSON.parse(PRESET_SM2).forEach(r => { if (r.form) FORM_NAMES[r.form] = r.formname; }); } catch (e) {}
   Object.assign(FORM_NAMES, { 'Ф-СМ-01': 'План самоинспекции', 'Ф-СМ-01/1': 'Программа самоинспекции', 'Ф-СМ-01/2': 'Чек-лист самоинспекции', 'Ф-СМ-01/3': 'Отчет по самоинспекции', 'Ф-УО-01': 'Уведомление об отклонении', 'Ф-УО-01/4': 'САРА-план' });
   const fname = c => FORM_NAMES[c] || '';
-  FORMS = ['', ...Object.keys(FORM_NAMES), 'Приказ', 'Протокол', 'Акт', 'Другое'];
+  FORMS = ['', ...Object.keys(FORM_NAMES)];
   const flabel = c => c ? (fname(c) ? c + ' — ' + fname(c) : c) : '— без формы —';
   window.odAddRow = k => { const s = window.__od; odGrab(); (s.data[k] = s.data[k] || []).push({}); odRender(); };
   window.odDelRow = (k, i) => { const s = window.__od; odGrab(); s.data[k].splice(i, 1); odRender(); };
