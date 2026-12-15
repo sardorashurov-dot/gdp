@@ -16596,7 +16596,7 @@ document.addEventListener('DOMContentLoaded', initApp);
       const name = safeName(`${d.form_code.replace('/', '-')} ${d.title}`) + '.docx', mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
       const tg = window.Telegram && window.Telegram.WebApp;
       if (tg && tg.initData && tg.openLink) {
-        const path = `${window.__gdpOrgId}/out/${id}.docx`; const up = await sb.storage.from('gdp-docs').upload(path, new Blob([bytes], { type: mime }), { contentType: mime, upsert: true });
+        const path = `${window.__gdpOrgId}/out/${id}-${Date.now().toString(36)}.docx`; const up = await sb.storage.from('gdp-docs').upload(path, new Blob([bytes], { type: mime }), { contentType: mime, upsert: false });
         if (up.error) throw new Error(up.error.message); const u = await sb.storage.from('gdp-docs').createSignedUrl(path, 600, { download: name }); if (u.error) throw new Error(u.error.message); tg.openLink(u.data.signedUrl);
       } else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: mime })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
     } catch (e) { showError(e.message || String(e)); }
