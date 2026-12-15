@@ -15944,6 +15944,7 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
       <button class="mrow" onclick="openModule('quality')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg></span><span><b>Качество</b><small>Отклонения, CAPA, риски</small></span><span class="chev">›</span></button>
       <button class="mrow" onclick="openModule('equipment')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></span><span><b>Оборудование</b><small>Реестр, ТО, поверка</small></span><span class="chev">›</span></button>
       <button class="mrow" onclick="openModule('documents')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg></span><span><b>Документация</b><small id="m-docs-sub">СОП, копии, изменения</small></span><span class="chev">›</span></button>
+      <button class="mrow" onclick="goOformlenie()"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg></span><span><b>Оформление документов</b><small>Редактирование, подпись, дата</small></span><span class="chev">›</span></button>
       <button class="mrow" onclick="openModule('personnel')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.6-5.5 6.5-5.5s5.5 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg></span><span><b>Персонал</b><small>Обучение, медосмотры, допуски</small></span><span class="chev">›</span></button>
       <button class="mrow" onclick="goSignature()"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><span><b>Моя подпись</b><small>Роспись для журналов</small></span><span class="chev">›</span></button>
       <button class="mrow" onclick="openModule('contractors')"><span class="ic"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V10l7-5 7 5v11M10 21v-5h4v5"/></svg></span><span><b>Контрагенты</b><small>Поставщики, клиенты, оценка</small></span><span class="chev">›</span></button>
@@ -16330,6 +16331,244 @@ window.goHome = () => { navTo('home'); if (typeof loadHomeStats === 'function') 
    ЗАПУСК
 ════════════════════════════════════════════════════ */
 document.addEventListener('DOMContentLoaded', initApp);
+</script>
+<script>
+/* ============================================================
+   Оформление документов — общий раздел (редактирование, подпись, дата документа, печать)
+   Таблицы: doc_drafts, doc_signatures (см. 10_doc_drafts.sql)
+   ============================================================ */
+(function () {
+  const Q = s => JSON.stringify(String(s)).replace(/"/g, '&quot;');
+  const iso = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+  const dmy = d => d ? d.split('-').reverse().join('.') : '—';
+  const sha = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map(b => b.toString(16).padStart(2,'0')).join('');
+  const ROLES = ['Составил', 'Проверил', 'Согласовал', 'Утверждаю', 'Руководитель группы', 'Член группы', 'Ознакомлен'];
+  const FORMS = ['', 'Ф-СМ-01', 'Ф-СМ-01/1', 'Ф-СМ-01/2', 'Ф-СМ-01/3', 'Ф-УО-01', 'Ф-УО-01/4', 'Ф-УИ-01', 'Ф-СД-03', 'Ф-СД-06', 'Приказ', 'Протокол', 'Акт', 'Другое'];
+  const canEdit = () => ['admin', 'quality_director', 'warehouse_manager'].includes(window.__gdpRole);
+  const css = `<style>
+  .od-wrap{padding:14px 14px 90px;max-width:760px;margin:0 auto}
+  .od-top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .od-top h2{font-size:19px;font-weight:700;flex:1}
+  .od-back{border:0;background:var(--ice);color:var(--cobalt);border-radius:12px;padding:9px 13px;font-weight:600;cursor:pointer}
+  .od-btn{border:0;background:var(--blue);color:#fff;border-radius:12px;padding:11px 16px;font-weight:600;font-size:14px;cursor:pointer}
+  .od-btn.sec{background:var(--ice);color:var(--cobalt)} .od-btn.bad{background:var(--bad-t);color:var(--bad)}
+  .od-btn:disabled{opacity:.5}
+  .od-card{background:var(--card);border-radius:18px;padding:14px 16px;margin-bottom:10px;cursor:pointer}
+  .od-card b{display:block;font-size:15px} .od-card small{color:var(--ink2);font-size:12.5px}
+  .od-tag{display:inline-block;font-size:11.5px;font-weight:600;border-radius:8px;padding:2px 8px;margin-left:6px}
+  .od-tag.d{background:var(--warn-t);color:var(--warn)} .od-tag.s{background:var(--ok-t);color:var(--ok)}
+  .od-lbl{display:block;font-size:12.5px;color:var(--ink2);margin:12px 0 5px}
+  .od-in,.od-ta,.od-sel{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 12px;font-size:15px;color:var(--ink)}
+  .od-ta{min-height:46vh;line-height:1.5;resize:vertical}
+  .od-row{display:flex;gap:8px} .od-row>*{flex:1}
+  .od-sig{background:var(--card);border-radius:14px;padding:10px 14px;margin-bottom:8px;display:flex;align-items:center;gap:12px}
+  .od-sig img{height:34px;max-width:90px;object-fit:contain} .od-sig small{color:var(--ink2)}
+  .od-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .od-note{background:var(--warn-t);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:10px}
+  </style>`;
+
+  /* ───── Структурные формы (по вашим Word-бланкам) ───── */
+  const YN = ['', 'Да', 'Нет'];
+  const DEFS = {
+    'Ф-СМ-01/2': { title: 'Чек-лист самоинспекции', landscape: true, ver: 'Версия 1 · Редакция 1', blocks: [
+      { t: 'f', k: 'inspNo', label: 'Самоинспекция №' },
+      { t: 'f', k: 'basis', label: 'Основание и критерии', type: 'area' },
+      { t: 'f', k: 'group', label: 'Группа', type: 'area' },
+      { t: 'tbl', k: 'rows', label: 'Чек-лист', cols: [
+        { k: 'doc', label: 'Документ', ro: 1 }, { k: 'name', label: 'Название', ro: 1 }, { k: 'form', label: 'Форма №', ro: 1 }, { k: 'formname', label: 'Название формы', ro: 1 },
+        { k: 'c1', label: 'Соответствует (записи)', o: YN }, { k: 'c2', label: 'Подписи в листе ознакомления', o: YN }, { k: 'c3', label: 'Знание подтверждено в опросе', o: YN },
+        { k: 'c4', label: 'Соответствует (процесс)', o: YN }, { k: 'c5', label: 'Есть отклонения', o: YN }, { k: 'remark', label: 'Примечания', type: 'area' } ] } ],
+      preset: () => ({ inspNo: '1', basis: 'Плановая, по Плану самоинспекции № 1 от 06.12.2025; критерии — все документы по Реестру Ф-УД-01. Все процессы — Уполномоченное лицо Ашуров С.И.', group: 'Ашуров С.И. — Уполномоченное лицо, руководитель группы; Мухаммадиев Д.Д. — зав. складом', rows: JSON.parse(PRESET_SM2) }) },
+    'Ф-СМ-01/3': { title: 'Отчет по самоинспекции', ver: 'Версия 1 · Редакция 1', blocks: [
+      { t: 'f', k: 'process', label: 'Проверяемый процесс (подразделение)', type: 'area' },
+      { t: 'tbl', k: 'group', label: 'Группа ответственных лиц', cols: [{ k: 'fio', label: 'Ф.И.О.' }, { k: 'status', label: 'Статус ответственного лица' }] },
+      { t: 'tbl', k: 'resp', label: 'Ответственные за проверяемый процесс', cols: [{ k: 'fio', label: 'Ф.И.О.' }, { k: 'pos', label: 'Должность' }] },
+      { t: 'f', k: 'total', label: 'Выявлено несоответствий — всего' }, { t: 'f', k: 'crit', label: 'из них критичные' },
+      { t: 'f', k: 'major', label: 'несоответствия' }, { t: 'f', k: 'minor', label: 'незначительные' },
+      { t: 'tbl', k: 'finds', label: 'Результаты самоинспекции', cols: [{ k: 'sec', label: 'Раздел стандарта' }, { k: 'sop', label: 'СОП/инструкция' }, { k: 'st', label: 'Статус несоответствия' }, { k: 'rem', label: 'Замечания/отметки', type: 'area' }] } ] },
+    'Ф-УО-01': { title: 'Уведомление об отклонении', ver: '', blocks: [
+      { t: 'f', k: 'no', label: '№' }, { t: 'f', k: 'tFix', label: 'Время и дата фиксации отклонения' }, { t: 'f', k: 'tOrig', label: 'Ориентировочное время и дата возникновения' },
+      { t: 'f', k: 'obj', label: 'Объект/процесс, в котором произошло отклонение', type: 'area' }, { t: 'f', k: 'resp', label: 'Ответственный за объект/процесс (Ф.И.О., должность)' },
+      { t: 'f', k: 'finder', label: 'Лицо, обнаружившее отклонение (Ф.И.О., должность)' }, { t: 'f', k: 'desc', label: 'Описание отклонения', type: 'area' },
+      { t: 'f', k: 'ops', label: 'Оперативные действия', type: 'area' }, { t: 'f', k: 'docs', label: 'Документация, в отношении которой возникло отклонение', type: 'area' },
+      { t: 'f', k: 'involved', label: 'Объекты, вовлечённые в отклонение', type: 'area' } ] },
+    'Ф-УО-01/4': { title: 'CAPA-план', landscape: true, ver: '', blocks: [
+      { t: 'f', k: 'approver', label: 'Утверждаю: Уполномоченное лицо (Ф.И.О.)' },
+      { t: 'tbl', k: 'rows', label: 'План', cols: [{ k: 'n', label: '№' }, { k: 'desc', label: 'Описание несоответствия', type: 'area' }, { k: 'clause', label: 'Пункт стандарта' }, { k: 'cls', label: 'Классификация' },
+        { k: 'cause', label: 'Причина', type: 'area' }, { k: 'act', label: 'Корректирующие действия (описание/мероприятия)', type: 'area' }, { k: 'due', label: 'Срок исполнения' },
+        { k: 'prev', label: 'Предупреждающие мероприятия', type: 'area' }, { k: 'who', label: 'Ответственный' }, { k: 'done', label: 'Факт исполнения' }] } ] }
+  };
+  const defOf = c => DEFS[c];
+  const inp = (k, v, c, ro) => c.o ? `<select class="od-sel" data-k="${k}" ${ro ? 'disabled' : ''}>${c.o.map(x => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>`
+    : c.type === 'area' ? `<textarea class="od-in" style="min-height:70px" data-k="${k}" ${ro ? 'readonly' : ''}>${esc(v)}</textarea>` : `<input class="od-in" data-k="${k}" value="${esc(v)}" ${ro ? 'readonly' : ''}>`;
+  function defEditHtml(def, data) {
+    return def.blocks.map(b => {
+      if (b.t === 'f') return `<label class="od-lbl">${esc(b.label)}</label><div data-f="${b.k}">${inp(b.k, data[b.k] || '', b)}</div>`;
+      const rows = data[b.k] || [];
+      const cards = rows.map((r, i) => r.sec ? `<div class="od-lbl" style="font-weight:700;color:var(--cobalt);margin-top:16px">${esc(r.sec)}</div>` :
+        `<div class="od-card" style="cursor:default" data-t="${b.k}" data-i="${i}">${b.cols.map(c => c.ro ? (r[c.k] ? `<small>${esc(c.label)}: <b style="display:inline;font-weight:600">${esc(r[c.k])}</b></small><br>` : '')
+          : `<label class="od-lbl" style="margin:8px 0 3px">${esc(c.label)}</label>${inp(c.k, r[c.k] || '', c)}`).join('')}
+          ${b.cols.some(c => c.ro) ? '' : `<button class="od-btn bad" style="margin-top:8px;padding:6px 10px" onclick="odDelRow(${Q(b.k)},${i})">Удалить строку</button>`}</div>`).join('');
+      return `<label class="od-lbl" style="font-size:14px;font-weight:700;color:var(--ink)">${esc(b.label)}</label>${cards}${b.cols.some(c => c.ro) ? '' : `<button class="od-btn sec" onclick="odAddRow(${Q(b.k)})">+ строка</button>`}`;
+    }).join('');
+  }
+  function defCollect(def, data) {
+    const out = { ...data };
+    def.blocks.forEach(b => {
+      if (b.t === 'f') { const e = document.querySelector(`[data-f="${b.k}"] [data-k]`); if (e) out[b.k] = e.value; return; }
+      out[b.k] = (data[b.k] || []).map((r, i) => { if (r.sec) return r; const card = document.querySelector(`[data-t="${b.k}"][data-i="${i}"]`); if (!card) return r;
+        const n = { ...r }; card.querySelectorAll('[data-k]').forEach(e => { if (!e.readOnly) n[e.dataset.k] = e.value; }); return n; });
+    });
+    return out;
+  }
+  function defPrintHtml(def, code, d, data) {
+    const flds = def.blocks.filter(b => b.t === 'f' && data[b.k]).map(b => `<tr><td class="fl">${esc(b.label)}</td><td>${esc(data[b.k])}</td></tr>`).join('');
+    const tbls = def.blocks.filter(b => b.t === 'tbl').map(b => { const rows = data[b.k] || []; if (!rows.length) return '';
+      const head = `<tr>${b.cols.map(c => `<th>${esc(c.label)}</th>`).join('')}</tr>`;
+      const body = rows.map(r => r.sec ? `<tr><td colspan="${b.cols.length}" class="sec">${esc(r.sec)}</td></tr>` : `<tr>${b.cols.map(c => `<td>${esc(r[c.k] || '')}</td>`).join('')}</tr>`).join('');
+      return `<div class="tl">${esc(b.label)}</div><table class="pt">${head}${body}</table>`; }).join('');
+    return `<table class="pt hdr"><tr><td rowspan="3" style="width:90px"></td><td rowspan="3" style="text-align:center;font-size:15pt;font-weight:700">${esc(def.title)}</td><td>Документ № ${esc(code)}</td></tr>
+      <tr><td>${esc(def.ver || '')}</td></tr><tr><td>${esc(window.__gdpOrgName || '')}</td></tr></table>
+      <div style="text-align:right;margin:8px 0">Дата: ${dmy(d.doc_date)}</div>${flds ? `<table class="pt">${flds}</table>` : ''}${tbls}`;
+  }
+  const PRESET_SM2 = '[{"sec":"1. Управление качеством"},{"doc":"АДМ-01","name":"Руководство по качеству","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"АДМ-03","name":"Политика в области качества","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-09","name":"Мониторинг и анализ со стороны руководства","form":"Ф-ОК-09","formname":"Отчет для анализа со стороны руководства","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-09","name":"Мониторинг и анализ со стороны руководства","form":"Ф-ОК-09/1","formname":"Протокол собрания","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УО-01","name":"Управление отклонениями","form":"Ф-УО-01","formname":"Уведомление об отклонении","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УО-01","name":"Управление отклонениями","form":"Ф-УО-01/1","formname":"Протокол расследования отклонения","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УО-01","name":"Управление отклонениями","form":"Ф-УО-01/2","formname":"Журнал учета и контроля отклонений","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УО-01","name":"Управление отклонениями","form":"Ф-УО-01/3","formname":"Журнал регистрации САРА- Планов","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УО-01","name":"Управление отклонениями","form":"Ф-УО-01/4","formname":"САРА-план","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УИ-01","name":"Управление изменениями","form":"Ф-УИ-01","formname":"Уведомление об изменение","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УИ-01","name":"Управление изменениями","form":"Ф-УИ-01/1","formname":"Протокол контроля изменений","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УИ-01","name":"Управление изменениями","form":"Ф-УИ-01/2","formname":"Журнал контроля изменений","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УР-01","name":"Управление рисками","form":"Ф-УР-01","formname":"Протокол анализа рисков по системе FMEA","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-СМ-01","name":"Самоинспекция","form":"Ф-СМ-01","formname":"План самоинспекции","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: в Плане № 1 не заполнены состав группы (ответственные лица) и подписи."},{"doc":"СОП-СМ-01","name":"Самоинспекция","form":"Ф-СМ-01/1","formname":"Программа самоинспекции","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: статусы ячеек в программе не обновлены (только «планируемая»)."},{"doc":"СОП-СМ-01","name":"Самоинспекция","form":"Ф-СМ-01/2","formname":"Чек-лист","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-СМ-01","name":"Самоинспекция","form":"Ф-СМ-01/3","formname":"Отчет по самоинспекции","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-АС-01","name":"Оценка и проверка аутсорсеров","form":"Ф-АС-01","formname":"Реестр аутсорсеров","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-АС-01","name":"Оценка и проверка аутсорсеров","form":"Ф-АС-01/1","formname":"Протокол оценки аутсорсера","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-АС-01","name":"Оценка и проверка аутсорсеров","form":"Ф-АС-01/2","formname":"Программа проверок аутсорсеров","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-03","name":"Выбор, оценка и утверждение заказчиков","form":"Ф-ОК-03","formname":"Реестр заказчиков","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-03","name":"Выбор, оценка и утверждение заказчиков","form":"Ф-ОК-03/1","formname":"Протокол оценки заказчика","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-04","name":"Выбор, оценка и утверждение поставщиков","form":"Ф-ОК-04","formname":"Реестр поставщиков","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-04","name":"Выбор, оценка и утверждение поставщиков","form":"Ф-ОК-04/1","formname":"Протокол оценки поставщика","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"sec":"2. Персонал"},{"doc":"АДМ-04","name":"Штатное расписание","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"Реестр ДИ","name":"Должностные инструкции","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"АДМ-05, 06, 07","name":"Списки допуска: склад, изолированные зоны, термолабильные камеры","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УП-01","name":"Санитарно-гигиенические нормы сотрудников","form":"Ф-УП-01","formname":"Журнал регистрации медицинского осмотра сотрудников","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УП-02","name":"Допуск посетителей и складского персонала на склад","form":"Ф-УП-02","formname":"Журнал регистрации посетителей","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УП-02","name":"Допуск посетителей и складского персонала на склад","form":"Ф-УП-02/1","formname":"Журнал посещений складского персонала","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УП-03","name":"Соблюдение ОТ и ТБ","form":"Ф-УП-03","formname":"Журнал регистрации инструктажа на рабочем месте по ОТ, ПБ и ТБ","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УП-04","name":"Обучение сотрудников и аттестация","form":"Ф-УП-04","formname":"Оценка обучения","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: п. 6.2.4 — обучение не реже 1 раза в год; И-18 и И-20 — внутреннее и внешнее обучение 1 раз в 3 месяца."},{"doc":"СОП-УП-04","name":"Обучение сотрудников и аттестация","form":"Ф-УП-04/1","formname":"Протокол по проведенному обучению","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"ОБ-01, 02, 03","name":"Лист тренеров, планы внешнего и внутреннего обучения","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"И-01, 02, 05, 06","name":"ОТ и ТБ, пожарная безопасность, ТБ на складе, первая помощь","form":"","formname":"","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: И-01 — инструктаж по ОТ 1 раз в 3 мес.; И-19 — 1 раз в 6 мес. для работников холодильных камер."},{"doc":"И-04, И-14","name":"Гигиена рук; смена одежды и обуви","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"И-08","name":"Инструкция охранника по допуску","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"sec":"3. Помещения и оборудование"},{"doc":"СОП-СД-01","name":"Уборка помещений склада","form":"Ф-СД-01","formname":"Журнал учета уборки складских помещений","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-СД-02","name":"Холодовые помещения на складе","form":"Ф-СД-02","formname":"Журнал регистрации температуры внутри холодильного оборудования","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: не указано, сколько раз в сутки регистрировать температуру холодильного оборудования."},{"doc":"СОП-СД-02","name":"Холодовые помещения на складе","form":"Ф-СД-02/1","formname":"Журнал сбоя холодильного оборудования","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-СД-03","name":"Дезинсекция и дератизация","form":"Ф-СД-03","formname":"Журнал мониторинга грызунов и насекомых","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: не указана периодичность осмотра ловушек (Ф-СД-03), указана только обработка 2 раза в год."},{"doc":"СОП-СД-06","name":"Хранение ЛС на складе — условия хранения","form":"Ф-СД-06","formname":"Журнал ежедневной регистрации параметров температуры и влажности в складских помещениях","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: п. 6.4.4 — Т° и влажность записывает зав. складом, по СОП-СД-02 — кладовщик."},{"doc":"СОП-ОБ-01","name":"Планово-профилактические работы","form":"Ф-ОБ-01","formname":"План график ППР оборудования","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОБ-02","name":"Поверка средств измерений","form":"Ф-ОБ-02","formname":"Реестр калибровочных работ и поверок средств измерений","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ВЛ-01","name":"Температурное картирование зон хранения","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ВЛ-02, ВМП-02","name":"Валидация и квалификация; ВМП на 2026 год","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"И-07, И-10, И-11","name":"Грызуны и насекомые; уборка; дезсредства","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"И-15, 18, 19, 20","name":"Зоны склада; термолабильная и морозильная камеры","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"sec":"4. Документация"},{"doc":"СОП-УД-01","name":"Разработка, изменение, утверждение и управление документами","form":"Ф-УД-01","formname":"Реестр нормативной документации","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: в Реестре не заполнены даты утверждения и сроки действия документов. Анализ документов: п. 6.5.2 — пересмотр 1 раз в 3 года; СОП-УД-03 — ежегодный пересмотр."},{"doc":"СОП-УД-01","name":"Разработка, изменение, утверждение и управление документами","form":"Ф-УД-01/1","formname":"Лист регистрации изъятых копий документов","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УД-01","name":"Разработка, изменение, утверждение и управление документами","form":"Ф-УД-03","formname":"Журнал учета контрольных копий документов и процедур","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УД-02","name":"Разработка и оформление РИ и СОП","form":"Ф-УД-02","formname":"Журнал учета пересмотра/замены СОПов","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-УД-03","name":"Порядок пересмотра СОП","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"sec":"5. Процессы дистрибьюции лекарственных средств"},{"doc":"СОП-СД-04","name":"Приёмка ЛС и ИМН","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-СД-05","name":"Отгрузка ЛС и ИМН","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-СД-06","name":"Хранение ЛС на складе — зоны, FEFO, просроченные ЛС","form":"","formname":"","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: п. 6.4.4 — Т° и влажность записывает зав. складом, по СОП-СД-02 — кладовщик."},{"doc":"СОП-СД-07","name":"Инвентаризация ЛС на складе","form":"","formname":"","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: по СОП-СД-07 инвентаризацию ежемесячно проводит бухгалтерия, по СОП-СД-06 — зав. складом 1 раз в месяц."},{"doc":"СОП-ОК-01","name":"Бракованная продукция","form":"Ф-ОК-01","formname":"Журнал учета бракованной продукции","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-02","name":"Уничтожение ЛС, пришедших в негодность","form":"","formname":"","c1":"","c2":"","c3":"","c4":"Нет","c5":"Да","remark":"Анализ документов: в Реестре нет формы акта уничтожения."},{"doc":"СОП-ОК-08","name":"ЛС с истекающим сроком годности","form":"Ф-ОК-08","formname":"Журнал учета лекарственных препаратов с ограниченным сроком годности","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"И-03, 09, 12, 16","name":"Возврат; очистка тары; приёмка, комплектация, отпуск; хранение","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"sec":"6. Претензии, возврат, подозрения в фальсификации и отзыв ЛС"},{"doc":"СОП-РП-01","name":"Работа с жалобами и рекламациями","form":"Ф-РП-01","formname":"Форма жалобы (рекламации)","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-РП-01","name":"Работа с жалобами и рекламациями","form":"Ф-РП-01/1","formname":"Форма регистрации жалоб и рекламаций","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-РП-01","name":"Работа с жалобами и рекламациями","form":"Ф-РП-01/2","formname":"Журнал регистраций жалоб и рекламаций","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-05","name":"Фальсифицированные, недоброкачественные ЛП","form":"Ф-ОК-05","formname":"Журнал учёта выявленных недоброкачественных, фальсифицированных лекарственных препаратов","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-06","name":"Отзыв продукции","form":"Ф-ОК-06","formname":"Протокол отгрузки","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-06","name":"Отзыв продукции","form":"Ф-ОК-06/1","formname":"Отзыв продукции","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-06","name":"Отзыв продукции","form":"Ф-ОК-06/2","formname":"Отчет о рассылке извещений об отзыве продукции","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-06","name":"Отзыв продукции","form":"Ф-ОК-06/3","formname":"Отчет о текущем статусе отзыва","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-06","name":"Отзыв продукции","form":"Ф-ОК-06/4","formname":"Оценка эффективности","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ОК-07","name":"Обмен и возврат ЛС на склад","form":"Ф-ОК-07","formname":"Форма возврата лекарственного средства (продукции)","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"sec":"7. Транспортировка"},{"doc":"СОП-ТК-01","name":"Транспортировка ЛС и ИМН","form":"Ф-ТК-01","formname":"Журнал периодического измерения температуры логгера внутри транспорта","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"СОП-ТК-02","name":"Транспортировка термолабильных ЛС","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""},{"doc":"И-13, И-17","name":"Загрузка в транспорт; термоконтейнеры","form":"","formname":"","c1":"","c2":"","c3":"","c4":"","c5":"","remark":""}]';
+  window.odAddRow = k => { const s = window.__od; odGrab(); (s.data[k] = s.data[k] || []).push({}); odRender(); };
+  window.odDelRow = (k, i) => { const s = window.__od; odGrab(); s.data[k].splice(i, 1); odRender(); };
+  window.odPreset = () => { odGrab(); const s = window.__od, p = defOf(s.form).preset(); s.data = p; if (!s.date) s.date = ''; odRender(); };
+  window.odFormChange = () => { const s = window.__od; odGrab(); s.form = document.getElementById('od-form').value; if (defOf(s.form) && !s.data.__def) s.data = { __def: 1 }; odRender(); };
+  function odGrab() { const s = window.__od; s.title = document.getElementById('od-title').value; s.date = document.getElementById('od-date').value; const def = defOf(s.form);
+    if (def) s.data = defCollect(def, s.data); else s.text = document.getElementById('od-body')?.value ?? s.text; }
+  function odRender() {
+    const s = window.__od, def = defOf(s.form);
+    const sel = FORMS.map(f => `<option value="${esc(f)}" ${f === (s.form || '') ? 'selected' : ''}>${esc(f || '— без формы —')}</option>`).join('');
+    const body = def ? `${def.preset ? `<div class="od-bar"><button class="od-btn sec" onclick="if(confirm('Заполнить данными из декабрьского чек-листа? Введённое будет заменено.'))odPreset()">Заполнить из чек-листа (замечания декабря → март)</button></div>` : ''}${defEditHtml(def, s.data)}`
+      : `<label class="od-lbl">Текст документа</label><textarea class="od-ta" id="od-body">${esc(s.text || '')}</textarea>`;
+    setScreen('screen-oform', wrap(`<div class="od-top"><button class="od-back" onclick="${s.id ? `goOformCard(${Q(s.id)})` : 'goOformlenie()'}">←</button><h2>${s.id ? 'Редактирование' : 'Новый документ'}</h2></div>
+      <label class="od-lbl">Форма / тип</label><select class="od-sel" id="od-form" onchange="odFormChange()">${sel}</select>
+      <label class="od-lbl">Название</label><input class="od-in" id="od-title" value="${esc(s.title || '')}" placeholder="Например: Чек-лист самоинспекции № 1 (2026)">
+      <label class="od-lbl">Дата документа (как на бумаге)</label><input class="od-in" type="date" id="od-date" value="${esc(s.date || '')}">
+      ${body}<div class="od-bar"><button class="od-btn" id="od-save" onclick="saveOform()">Сохранить</button><button class="od-btn sec" onclick="${s.id ? `goOformCard(${Q(s.id)})` : 'goOformlenie()'}">Отмена</button></div>`));
+    show('screen-oform');
+  }
+
+  const wrap = h => `${css}<div class="od-wrap">${h}</div>`;
+  const back = () => { if (typeof openModule === 'function') { try { show('home'); } catch (e) {} } };
+
+  window.goOformlenie = async function () {
+    setScreen('screen-oform', wrap(loadingHtml('Загрузка документов…')));
+    const { data, error } = await sb.from('doc_drafts').select('id,form_code,title,doc_date,status').order('doc_date', { ascending: false, nullsFirst: true });
+    if (error) { setScreen('screen-oform', wrap(`<div class="od-note">Раздел ещё не подключён к базе: ${esc(error.message)}. Выполните файл 10_doc_drafts.sql в Supabase.</div>`)); show('screen-oform'); return; }
+    const list = (data || []).map(d => `<div class="od-card" onclick="goOformCard(${Q(d.id)})">
+      <b>${esc(d.title)}<span class="od-tag ${d.status === 'signed' ? 's' : 'd'}">${d.status === 'signed' ? 'подписан' : 'черновик'}</span></b>
+      <small>${esc(d.form_code || 'без формы')} · дата документа: ${dmy(d.doc_date)}</small></div>`).join('')
+      || '<div style="text-align:center;color:var(--ink3);padding:36px 0">Документов пока нет</div>';
+    setScreen('screen-oform', wrap(`<div class="od-top"><button class="od-back" onclick="show('home')">←</button><h2>Оформление документов</h2>
+      ${canEdit() ? '<button class="od-btn" onclick="goOformEdit()">+ Документ</button>' : ''}</div>${list}`));
+    show('screen-oform');
+  };
+
+  window.goOformEdit = async function (id) {
+    let d = { form_code: '', title: '', doc_date: '', body: '' };
+    if (id) { const r = await sb.from('doc_drafts').select('*').eq('id', id).single(); if (r.error) return showError(r.error.message); d = r.data; }
+    const def = defOf(d.form_code); let data = {}, text = '';
+    if (def) { try { data = JSON.parse(d.body || '{}'); } catch (e) { data = {}; } data.__def = 1; } else text = d.body;
+    window.__od = { id: id || '', form: d.form_code || '', title: d.title, date: d.doc_date || '', data, text };
+    odRender();
+  };
+  window.saveOform = async function () {
+    odGrab(); const s = window.__od; const def = defOf(s.form), id = s.id;
+    const v = { form_code: s.form || null, title: s.title.trim(), doc_date: s.date || null, body: def ? JSON.stringify(s.data) : (s.text || '') };
+    if (!v.title) return showError('Укажите название документа');
+    const btn = document.getElementById('od-save'); btn.disabled = true;
+    const r = id ? await sb.from('doc_drafts').update(v).eq('id', id).select('id').single()
+                 : await sb.from('doc_drafts').insert({ ...v, org_id: window.__gdpOrgId, created_by: window.__gdpStaffId }).select('id').single();
+    if (r.error) { btn.disabled = false; return showError(r.error.message); }
+    goOformCard(r.data.id);
+  };
+
+  function cardBody(d) { const def = defOf(d.form_code); if (!def) return `<div style="white-space:pre-wrap">${esc(d.body) || '<span style="color:var(--ink3)">Текст пуст</span>'}</div>`;
+    let data = {}; try { data = JSON.parse(d.body || '{}'); } catch (e) {}
+    return `<div style="font-weight:700;margin-bottom:6px">${esc(def.title)}</div>` + def.blocks.map(b => b.t === 'f' ? (data[b.k] ? `<div><small>${esc(b.label)}:</small> ${esc(data[b.k])}</div>` : '')
+      : `<div style="margin-top:8px"><small>${esc(b.label)}: строк ${(data[b.k] || []).filter(r => !r.sec).length}${b.k === 'rows' && def.preset ? ', замечаний ' + (data[b.k] || []).filter(r => r.remark).length : ''}</small></div>`).join(''); }
+  window.goOformCard = async function (id) {
+    setScreen('screen-oform', wrap(loadingHtml('Загрузка…')));
+    const [dr, sr] = await Promise.all([sb.from('doc_drafts').select('*').eq('id', id).single(), sb.from('doc_signatures').select('*').eq('doc_id', id).order('created_at')]);
+    if (dr.error) return showError(dr.error.message);
+    const d = dr.data, sigs = sr.data || [], hash = await sha(d.body);
+    const sg = await window.gdpSignatures(sigs.map(s => s.staff_id));
+    const sigHtml = sigs.map(s => {
+      const png = sg[s.staff_id]; const src = png ? 'data:image/png;base64,' + btoa(String.fromCharCode(...png)) : '';
+      return `<div class="od-sig">${src ? `<img src="${src}">` : '<span style="width:90px;color:var(--ink3);font-size:12px">нет образца</span>'}
+        <div><b style="font-size:14px">${esc(s.staff_name)}</b><br><small>${esc(s.role_label)} · ${dmy(s.sign_date)}${s.body_hash === hash ? '' : ' · ⚠ текст изменён после подписи'}</small></div></div>`;
+    }).join('') || '<small style="color:var(--ink3)">Подписей нет</small>';
+    const locked = sigs.length > 0, mine = sigs.some(s => s.staff_id === window.__gdpStaffId);
+    const roleOpts = ROLES.map(r => `<option>${esc(r)}</option>`).join('');
+    setScreen('screen-oform', wrap(`<div class="od-top"><button class="od-back" onclick="goOformlenie()">←</button><h2>${esc(d.title)}</h2></div>
+      <small style="color:var(--ink2)">${esc(d.form_code || 'без формы')} · дата документа: ${dmy(d.doc_date)}</small>
+      <div class="od-card" style="cursor:default;margin-top:12px;line-height:1.5;font-size:14.5px;overflow-x:auto">${cardBody(d)}</div>
+      <label class="od-lbl">Подписи</label>${sigHtml}
+      ${`<div class="od-card" style="cursor:default"><b>Подписать как ${esc(window.__gdpStaffName || 'я')}</b>
+        <div class="od-row"><div><label class="od-lbl">В роли</label><select class="od-sel" id="od-role">${roleOpts}</select></div>
+        <div><label class="od-lbl">Дата подписи</label><input class="od-in" type="date" id="od-sdate" value="${iso()}"></div></div>
+        <div class="od-bar"><button class="od-btn" id="od-sign" onclick="signOform(${Q(id)})">Подписать</button></div>
+        <small style="display:block;margin-top:8px;color:var(--ink2)">Дату подписи можно поставить вручную. Используется образец подписи из профиля. После первой подписи текст блокируется.</small></div>`}
+      <div class="od-bar">
+        ${!locked && canEdit() ? `<button class="od-btn sec" onclick="goOformEdit(${Q(id)})">Редактировать</button>` : ''}
+        ${locked && canEdit() ? `<button class="od-btn sec" onclick="copyOform(${Q(id)})">Создать копию для правки</button>` : ''}
+        <button class="od-btn" onclick="printOform(${Q(id)})">Печать / PDF</button>
+        ${!locked && canEdit() ? `<button class="od-btn bad" onclick="delOform(${Q(id)})">Удалить</button>` : ''}
+      </div>`));
+    show('screen-oform');
+  };
+
+  window.signOform = async function (id) {
+    const date = document.getElementById('od-sdate').value; if (!date) return showError('Укажите дату подписи');
+    const btn = document.getElementById('od-sign'); btn.disabled = true;
+    const sg = await window.gdpSignatures([window.__gdpStaffId]);
+    if (!sg[window.__gdpStaffId] && !confirm('У вас не загружен образец подписи (меню → подпись). Подписать без изображения?')) { btn.disabled = false; return; }
+    const d = (await sb.from('doc_drafts').select('body').eq('id', id).single()).data;
+    const r = await sb.from('doc_signatures').insert({ org_id: window.__gdpOrgId, doc_id: id, staff_id: window.__gdpStaffId, staff_name: window.__gdpStaffName || '—',
+      role_label: document.getElementById('od-role').value, sign_date: date, body_hash: await sha(d.body) });
+    if (r.error) { btn.disabled = false; return showError(r.error.message); }
+    await sb.from('doc_drafts').update({ status: 'signed' }).eq('id', id);
+    goOformCard(id);
+  };
+
+  window.copyOform = async function (id) {
+    const d = (await sb.from('doc_drafts').select('*').eq('id', id).single()).data;
+    const r = await sb.from('doc_drafts').insert({ org_id: d.org_id, form_code: d.form_code, title: d.title, doc_date: null, body: d.body, created_by: window.__gdpStaffId }).select('id').single();
+    if (r.error) return showError(r.error.message);
+    goOformEdit(r.data.id);
+  };
+
+  window.delOform = async function (id) {
+    if (!confirm('Удалить черновик без возможности восстановления?')) return;
+    const r = await sb.from('doc_drafts').delete().eq('id', id); if (r.error) return showError(r.error.message);
+    goOformlenie();
+  };
+
+  window.printOform = async function (id) {
+    const [dr, sr] = await Promise.all([sb.from('doc_drafts').select('*').eq('id', id).single(), sb.from('doc_signatures').select('*').eq('doc_id', id).order('created_at')]);
+    if (dr.error) return showError(dr.error.message);
+    const d = dr.data, sigs = sr.data || [], sg = await window.gdpSignatures(sigs.map(s => s.staff_id));
+    const rows = sigs.map(s => { const png = sg[s.staff_id];
+      return `<tr><td>${esc(s.role_label)}</td><td>${esc(s.staff_name)}</td><td style="height:44px">${png ? `<img style="height:36px" src="data:image/png;base64,${btoa(String.fromCharCode(...png))}">` : ''}</td><td>${dmy(s.sign_date)}</td></tr>`; }).join('');
+    const def = defOf(d.form_code); let data = {}; if (def) { try { data = JSON.parse(d.body || '{}'); } catch (e) {} }
+    const main = def ? defPrintHtml(def, d.form_code, d, data) : `<div class="hd"><span>${esc(window.__gdpOrgName || '')}</span><span>${esc(d.form_code || '')}</span></div><h1>${esc(d.title)}</h1><div style="text-align:right;font-size:11pt">Дата: ${dmy(d.doc_date)}</div><div class="bd">${esc(d.body)}</div>`;
+    const win = window.open('', '_blank'); if (!win) return showError('Разрешите всплывающие окна');
+    win.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>${esc(d.title)}</title><style>
+      @page{size:A4 ${def && def.landscape ? 'landscape' : 'portrait'};margin:12mm}
+      body{font:11pt 'Times New Roman',serif;margin:0;color:#000} h1{font-size:15pt;text-align:center;margin:14px 0}
+      .hd{display:flex;justify-content:space-between;font-size:11pt} .bd{white-space:pre-wrap;line-height:1.45;margin:14px 0 22px}
+      table{border-collapse:collapse;width:100%;font-size:10pt;margin-bottom:10px} td,th{border:1px solid #000;padding:4px 6px;text-align:left;vertical-align:top}
+      .fl{width:32%;font-weight:700} .sec{font-weight:700;background:#eee} .tl{font-weight:700;margin:12px 0 4px} thead{display:table-header-group}</style></head><body>
+      ${main}
+      ${rows ? `<table style="margin-top:14px"><tr><th>Роль</th><th>ФИО</th><th>Подпись</th><th>Дата</th></tr>${rows}</table>` : ''}
+      </body></html>`);
+    win.document.close(); setTimeout(() => win.print(), 300);
+  };
+})();
+
 </script>
 </body>
 </html>
