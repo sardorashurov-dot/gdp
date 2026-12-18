@@ -15042,6 +15042,13 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
 
 .lm-stage.placing .lm-pin{pointer-events:none}
 .lm-pin.left{flex-direction:row-reverse;transform:translate(calc(-100% + 9px),-9px)}
+
+/* мигающие точки: зелёная — в норме, красная — вне нормы (чаще) */
+.lm-pin.ok i{animation:lmPulseG 2s ease-out infinite}
+.lm-pin.bad i{animation:lmPulse 1s ease-out infinite}
+@keyframes lmPulseG{0%{box-shadow:0 0 0 0 rgba(22,163,74,.6)}100%{box-shadow:0 0 0 12px rgba(22,163,74,0)}}
+.lm-pin.ok i,.lm-pin.bad i{will-change:box-shadow}
+@media (prefers-reduced-motion:reduce){.lm-pin.ok i,.lm-pin.bad i{animation:none}}
 </style>
 <script>/* ═══════════════════════════════════════════════════════════
    GDP · 1A-PHARM — оболочка: значки, главная, обход зон
@@ -15507,9 +15514,9 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
   function lmState(lg) {
     const r = lmLast(lg);
     if (!r) return { r, cls: 'none', txt: 'нет замеров' };
-    const today = todayISO(), fresh = r.record_date === today;
-    if (r.temp_in_range === false) return { r, cls: 'bad', txt: 'вне нормы' };
-    return { r, cls: fresh ? 'ok' : 'old', txt: fresh ? 'в норме' : 'нет замера сегодня' };
+    const fresh = r.record_date === todayISO();
+    if (r.temp_in_range === false) return { r, cls: 'bad', txt: fresh ? 'вне нормы' : 'вне нормы (последний замер)' };
+    return { r, cls: 'ok', txt: fresh ? 'в норме' : 'в норме (последний замер)' };
   }
   const lmWhen = r => (r.record_date === todayISO() ? 'сегодня' : r.record_date.split('-').reverse().slice(0, 2).join('.')) + ' в ' + r.record_time.slice(0, 5);
 
@@ -15565,7 +15572,7 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
         ${LM.url ? `<img src="${LM.url}" alt="Схема склада" draggable="false">` : '<div class="lg-err">Не удалось открыть схему</div>'}
         ${placed.map(pin).join('')}
       </div></div>
-      <div class="lm-legend"><span><i class="lm-dot ok"></i>в норме</span><span><i class="lm-dot bad"></i>вне нормы</span><span><i class="lm-dot old"></i>нет замера сегодня</span></div>
+      <div class="lm-legend"><span><i class="lm-dot ok"></i>в норме</span><span><i class="lm-dot bad"></i>вне нормы</span><span><i class="lm-dot"></i>нет замеров</span></div>
       ${card}
       ${!edit && unplaced.length ? `<div class="lm-note">Не отмечены на схеме: ${unplaced.map(x => esc(x.logger_code)).join(', ')}${canEditLoggers() ? ' — нажмите «Расставить»' : ''}</div>` : ''}
       ${list ? `<div class="lm-list">${list}</div>` : ''}
