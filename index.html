@@ -15049,6 +15049,7 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
 @keyframes lmPulseG{0%{box-shadow:0 0 0 0 rgba(22,163,74,.6)}100%{box-shadow:0 0 0 12px rgba(22,163,74,0)}}
 .lm-pin.ok i,.lm-pin.bad i{will-change:box-shadow}
 @media (prefers-reduced-motion:reduce){.lm-pin.ok i,.lm-pin.bad i{animation:none}}
+.zc-wifi{margin-top:8px;font-size:12px;color:var(--ink2)}
 </style>
 <script>/* ═══════════════════════════════════════════════════════════
    GDP · 1A-PHARM — оболочка: значки, главная, обход зон
@@ -15246,7 +15247,7 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
       q(sb.from('storage_zones').select('*').eq('org_id', ORG()).eq('is_active', true).order('zone_name')),
       q(sb.from('temp_humidity_log').select('*').eq('org_id', ORG()).eq('record_date', d).order('record_time', { ascending: false })),
       q(sb.from('cold_equipment').select('*').eq('org_id', ORG()).eq('is_active', true)),
-      q(sb.from('loggers').select('id,logger_code,model,zone_id,location').eq('org_id', ORG()).eq('is_active', true).order('logger_code')),
+      q(sb.from('loggers').select('id,logger_code,model,zone_id,location,source,last_temp,last_hum,last_at').eq('org_id', ORG()).eq('is_active', true).order('logger_code')),
     ]);
     RD.loggers = lg.data || [];
     // складские зоны сначала, холодильники в конце
@@ -15267,6 +15268,7 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
       (!p.lg || r.logger_id === p.lg.id || (!r.logger_id && p.n === 1)));
     const doneCount = RD.points.filter(recOf).length;
     const bad = RD.logs.filter(r => inShift(r) && r.temp_in_range === false).length;
+    const wifi = p => p.lg && p.lg.source === 'tzone' && p.lg.last_at && (Date.now() - new Date(p.lg.last_at) < 30 * 6e4);
     const lgLine = p => p.lg ? `<div class="zc-logs"><span class="lg-chip">${svg('wifi')}${esc(p.lg.logger_code)}</span>${p.lg.location ? `<span class="zc-loc">${esc(p.lg.location)}</span>` : ''}</div>` : '';
     const cards = RD.points.map(p => {
       const z = p.z, rec = recOf(p);
@@ -15278,9 +15280,9 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
       }
       return `<div class="zc" data-z="${z.id}" data-lg="${p.lg ? p.lg.id : ''}"><div class="zc-top"><div><b>${esc(z.zone_name)}</b><small>Норма ${norm}</small></div><span class="zc-st">не записано</span></div>${lgLine(p)}
         <div class="zc-in ${hasHum(z) ? '' : 'one'}">
-          <label><em>Температура</em><input inputmode="decimal" data-f="t" placeholder="—" oninput="gdpRoundCheck(this)"><i>°C</i></label>
-          ${hasHum(z) ? `<label><em>Влажность</em><input inputmode="decimal" data-f="h" placeholder="—" oninput="gdpRoundCheck(this)"><i>%</i></label>` : ''}
-        </div></div>`;
+          <label><em>Температура</em><input inputmode="decimal" data-f="t" placeholder="—" value="${wifi(p) ? fmtNum(p.lg.last_temp) : ''}" oninput="gdpRoundCheck(this)"><i>°C</i></label>
+          ${hasHum(z) ? `<label><em>Влажность</em><input inputmode="decimal" data-f="h" placeholder="—" value="${wifi(p) && p.lg.last_hum != null ? fmtNum(p.lg.last_hum) : ''}" oninput="gdpRoundCheck(this)"><i>%</i></label>` : ''}
+        </div>${wifi(p) ? `<div class="zc-wifi">Показания с Wi-Fi логгера, ${new Date(p.lg.last_at).toTimeString().slice(0, 5)}. Проверьте по дисплею логгера.</div>` : ''}</div>`;
     }).join('');
     const left = RD.points.length - doneCount;
     window.setScreen('round', `
@@ -15291,6 +15293,7 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
       ${msg || ''}
       ${RD.zones.length ? cards : `<div class="empty">Нет зон хранения. Добавьте их в «Склад» → «Термокартирование».</div>`}
       ${left ? `<div class="rd-save"><button class="cut" id="rd-save" onclick="gdpRoundSave()" disabled>Сохранить обход</button></div>` : ''}`);
+    document.querySelectorAll('#round .zc[data-z] [data-f=t]').forEach(i => { if (i.value) window.gdpRoundCheck(i); });
     if (msg) { window.scrollTo(0, 0); document.getElementById('round')?.scrollTo?.(0, 0); }
   }
 
@@ -15499,6 +15502,13 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
     LM.map = m.data[0] || null; LM.loggers = l.data; LM.zones = z.data || []; LM.logs = r.data || [];
     LM.place = opts.place || null; LM.edit = !!opts.place; LM.sel = opts.place || LM.sel;
     LM.url = null;
+    clearInterval(LM.timer);
+    LM.timer = setInterval(async () => {
+      if (!document.getElementById('lm-stage')) return clearInterval(LM.timer);
+      if (LM.place) return;
+      const u = await q(window.sb.from('loggers').select('*').eq('org_id', ORG()).eq('is_active', true).order('logger_code'));
+      if (u.data && document.getElementById('lm-stage') && !LM.place) { LM.loggers = u.data; const y = window.scrollY, w = document.getElementById('lm-wrap'), sx = w && w.scrollLeft, sy = w && w.scrollTop; renderLM(); window.scrollTo(0, y); const w2 = document.getElementById('lm-wrap'); if (w2) { w2.scrollLeft = sx; w2.scrollTop = sy; } }
+    }, 60000);
     if (LM.map) {
       const s = await sb.storage.from('gdp-docs').createSignedUrl(LM.map.file_path, 3600);
       LM.url = s.data ? s.data.signedUrl : null;
@@ -15511,7 +15521,23 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
     const alone = LM.loggers.filter(x => x.zone_id === lg.zone_id).length === 1;
     return LM.logs.find(r => r.logger_id === lg.id || (!r.logger_id && alone && r.zone_id === lg.zone_id)) || null;
   }
+  // Wi-Fi логгер (TZONE WF501B): показания из облака, обновляются каждые 2 минуты
+  const ago = d => { const m = Math.max(0, Math.round((Date.now() - new Date(d)) / 6e4)); return m < 1 ? 'только что' : m < 60 ? m + ' мин назад' : m < 1440 ? Math.round(m / 60) + ' ч назад' : Math.round(m / 1440) + ' дн. назад'; };
+  function lmLive(lg) {
+    if (lg.source !== 'tzone' || !lg.last_at) return null;
+    const zn = LM.zones.find(v => v.id === lg.zone_id) || {};
+    const t = Number(lg.last_temp), h = lg.last_hum === null ? NaN : Number(lg.last_hum);
+    const tOk = (zn.temp_min == null || t >= zn.temp_min) && (zn.temp_max == null || t <= zn.temp_max);
+    const hOk = isNaN(h) || ((zn.hum_min == null || h >= zn.hum_min) && (zn.hum_max == null || h <= zn.hum_max));
+    const stale = Date.now() - new Date(lg.last_at) > 30 * 6e4;
+    return { r: { temperature: t, humidity: isNaN(h) ? null : h, live: true, at: lg.last_at, battery: lg.last_battery }, ok: tOk && hOk, tOk, stale };
+  }
   function lmState(lg) {
+    const L = lmLive(lg);
+    if (L) {
+      if (L.stale) return { r: L.r, cls: 'none', txt: 'нет связи · ' + ago(L.r.at) };
+      return L.ok ? { r: L.r, cls: 'ok', txt: 'в норме · Wi-Fi' } : { r: L.r, cls: 'bad', txt: (L.tOk ? 'влажность' : 'температура') + ' вне нормы' };
+    }
     const r = lmLast(lg);
     if (!r) return { r, cls: 'none', txt: 'нет замеров' };
     const fresh = r.record_date === todayISO();
@@ -15549,7 +15575,7 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
           <div><b>${st.r && st.r.humidity !== null ? fmtNum(st.r.humidity) : '—'}<small> %</small></b><span>влажность</span></div></div>
         <dl><dt>Зона</dt><dd>${zn ? esc(zn.zone_name) : 'не привязан'}${norm ? `<small>норма ${norm}</small>` : ''}</dd>
           <dt>Место</dt><dd>${esc(sel.location || 'не указано')}</dd>
-          <dt>Замер</dt><dd>${st.r ? `${lmWhen(st.r)}${st.r.recorded_by_name ? ' · ' + esc(st.r.recorded_by_name) : ''}` : 'замеров за неделю нет'}</dd></dl>
+          <dt>Замер</dt><dd>${st.r ? (st.r.live ? `Wi-Fi · ${ago(st.r.at)}${st.r.battery != null ? ` · батарея ${st.r.battery}%` : ''}` : `${lmWhen(st.r)}${st.r.recorded_by_name ? ' · ' + esc(st.r.recorded_by_name) : ''}`) : 'замеров за неделю нет'}</dd></dl>
         ${edit ? `<div class="lm-card-a"><button class="btn-secondary" onclick="gdpMapPlace('${sel.id}')">${svg('pin', 'gi')}Переставить</button>${sel.map_x != null ? `<button class="btn-danger" onclick="gdpMapUnplace('${sel.id}')">Убрать со схемы</button>` : ''}</div>` : ''}
         ${canEditLoggers() ? `<button class="lm-link" onclick="gdpLoggerForm('${sel.id}')">Карточка логгера ›</button>` : ''}
       </div>`;
