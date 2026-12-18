@@ -2756,11 +2756,16 @@ async function goTempLog() {
   setScreen('temp-log', loadingHtml('Загрузка журнала…'));
   try {
     // Load zones and recent records in parallel
-    const [{ data: zones }, { data: records }] = await Promise.all([
+    const [{ data: zones }, { data: records }, pendQ] = await Promise.all([
       window.sb.from('storage_zones').select('*').eq('org_id', window.__gdpOrgId).eq('is_active', true).order('zone_name'),
       window.sb.from('temp_humidity_log').select('*').eq('org_id', window.__gdpOrgId)
         .order('record_date', { ascending: false }).order('record_time', { ascending: false }).limit(300),
+      window.sb.from('temp_humidity_log').select('id', { count: 'exact', head: true })
+        .eq('pending_recorder', window.__gdpStaffId).is('recorded_by', null),
     ]);
+    const pendingMine = (pendQ && pendQ.count) || 0;
+    const pendingBanner = pendingMine > 0
+      ? `<div class="alert alert-warn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">⏳ <span style="flex:1">Ждут вашего подтверждения: <b>${pendingMine}</b> записей журнала</span><button class="btn-primary" onclick="goTempConfirm()">Проверить и подтвердить</button></div>` : '';
 
     // Group by date
     const byDate = {};
@@ -2791,7 +2796,7 @@ async function goTempLog() {
             <td>${esc(r.zone_name)}</td>
             <td>${tempAlert} ${r.temperature}°C <small>(${r.temp_min}…${r.temp_max})</small></td>
             <td>${r.humidity != null ? `${humAlert || '✅'} ${r.humidity}% <small>(${r.hum_min}…${r.hum_max})</small>` : '—'}</td>
-            <td>${esc(r.recorded_by_name || '—')}</td>
+            <td>${esc(r.recorded_by_name || '—')}${r.pending_recorder && !r.recorded_by ? ' <small title="ожидает подтверждения">⏳</small>' : ''}</td>
             ${canEditWarehouse() ? `<td><button class="btn-sm" onclick="editTempRecord(${gdpQ(r.id)})">✏️</button></td>` : ''}
           </tr>`;
       });
@@ -2806,6 +2811,7 @@ async function goTempLog() {
         ${canEditWarehouse() ? `<button class="btn-primary" onclick="goTempNew()">+ Запись</button>` : ''}
         <button class="btn-outline" onclick="gdpJournalPrintForm('Ф-СД-06')">🖨 Ф-СД-06 на бланке</button>
       </div>
+      ${pendingBanner}
       ${todayAlert}
       <table id="temp-log-table" class="data-table">
         <thead><tr>
@@ -2816,6 +2822,47 @@ async function goTempLog() {
       </table>`;
     setScreen('temp-log', html);
   } catch (e) { showError('Ошибка: ' + e.message); }
+}
+
+
+/* ── Подтверждение загруженных записей журнала Ф-СД-06 (подписывает сам ответственный) ── */
+async function goTempConfirm() {
+  setScreen('temp-confirm', loadingHtml('Загрузка…'));
+  try {
+    const { data, error } = await window.sb.from('temp_humidity_log')
+      .select('logger_code,record_date,temp_in_range,source')
+      .eq('pending_recorder', window.__gdpStaffId).is('recorded_by', null).order('record_date');
+    if (error) throw error;
+    const by = {};
+    (data || []).forEach(r => { const k = r.logger_code || '—'; const o = by[k] || (by[k] = { n: 0, bad: 0, d1: r.record_date, d2: r.record_date, src: r.source }); o.n++; if (r.temp_in_range === false) o.bad++; if (r.record_date < o.d1) o.d1 = r.record_date; if (r.record_date > o.d2) o.d2 = r.record_date; });
+    const rowsH = Object.entries(by).map(([k, o]) => `<tr><td>${esc(k)}</td><td>${fmtDate(o.d1)} — ${fmtDate(o.d2)}</td><td>${o.n}</td><td>${o.bad ? '🔴 ' + o.bad : '—'}</td></tr>`).join('');
+    const total = (data || []).length, td = today();
+    const html = `
+      <div class="screen-header"><button class="btn-back" onclick="goTempLog()">← Журнал</button><h2>Подтверждение записей</h2></div>
+      ${total ? `
+      <p>Здесь записи журнала Ф-СД-06, которые загружены из сверенных файлов и записаны на вас. Пока вы их не подтвердите, на печатном бланке вашей подписи у них нет.</p>
+      <table class="data-table"><thead><tr><th>Логгер</th><th>Период</th><th>Записей</th><th>Вне нормы</th></tr></thead><tbody>${rowsH}</tbody></table>
+      <label style="display:flex;gap:10px;margin:16px 0;align-items:flex-start"><input type="checkbox" id="tc-ok" style="margin-top:4px">
+        <span>Я проверил эти записи по первоисточнику, они верны, и подтверждаю их своей подписью. Дата подтверждения: <b>${fmtDate(td)}</b> (сегодня, задним числом не меняется).</span></label>
+      <button class="btn-primary" id="tc-btn" onclick="doTempConfirm()">Подтвердить ${total} записей</button>
+      <div id="tc-msg" style="margin-top:10px"></div>` : '<p>Нет записей, ожидающих вашего подтверждения.</p>'}`;
+    setScreen('temp-confirm', html);
+  } catch (e) { showError('Ошибка: ' + e.message); }
+}
+
+async function doTempConfirm() {
+  const ok = document.getElementById('tc-ok'), msg = document.getElementById('tc-msg'), btn = document.getElementById('tc-btn');
+  if (!ok || !ok.checked) { msg.style.color = '#c0392b'; msg.textContent = 'Поставьте галочку: вы проверили записи.'; return; }
+  if (!window.__gdpSignaturePath && !(await (window.gdpSignatures([window.__gdpStaffId]).then(m => m[window.__gdpStaffId]).catch(() => null)))) {
+    msg.style.color = '#c0392b'; msg.textContent = 'Сначала нарисуйте и сохраните свою подпись (раздел подписи в меню).'; return;
+  }
+  btn.disabled = true; btn.textContent = 'Подтверждаю…';
+  try {
+    const { data, error } = await window.sb.rpc('confirm_temp_records', { p_staff: window.__gdpStaffId, p_logger: null });
+    if (error) throw error;
+    msg.style.color = '#1e8e3e'; msg.textContent = '✓ Подтверждено записей: ' + data;
+    setTimeout(() => goTempLog(), 1200);
+  } catch (e) { msg.style.color = '#c0392b'; msg.textContent = 'Не удалось: ' + e.message; btn.disabled = false; btn.textContent = 'Подтвердить'; }
 }
 
 function goTempNew() { _renderTempForm(null); }
