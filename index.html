@@ -15039,6 +15039,9 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
 .lm-row em{font-style:normal;font-size:13px;font-weight:600;color:var(--blue);white-space:nowrap}
 .lm-row.on{background:var(--ice);margin:0 -16px;padding:12px 16px}
 .lm-replace{display:block;text-align:center;margin:6px 14px 24px;font-size:14px;font-weight:600;color:var(--blue);cursor:pointer}
+
+.lm-stage.placing .lm-pin{pointer-events:none}
+.lm-pin.left{flex-direction:row-reverse;transform:translate(calc(-100% + 9px),-9px)}
 </style>
 <script>/* ═══════════════════════════════════════════════════════════
    GDP · 1A-PHARM — оболочка: значки, главная, обход зон
@@ -15524,8 +15527,9 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
     }
     const pin = lg => {
       const st = lmState(lg), on = LM.sel === lg.id;
-      return `<button class="lm-pin ${st.cls}${on ? ' on' : ''}${LM.place === lg.id ? ' moving' : ''}" style="left:${lg.map_x * 100}%;top:${lg.map_y * 100}%"
-        onclick="event.stopPropagation();gdpMapPin('${lg.id}')"><i></i><span>${esc(lg.logger_code)}${st.r ? `<em>${fmtNum(st.r.temperature)}°</em>` : ''}</span></button>`;
+      const short = lg.logger_code.length > 6 ? '…' + lg.logger_code.slice(-4) : lg.logger_code;   // на схеме — хвост ID, полный ID в карточке
+      return `<button class="lm-pin ${st.cls}${on ? ' on' : ''}${LM.place === lg.id ? ' moving' : ''}${lg.map_x > 0.8 ? ' left' : ''}" style="left:${lg.map_x * 100}%;top:${lg.map_y * 100}%"
+        title="${esc(lg.logger_code)}" onclick="event.stopPropagation();gdpMapPin('${lg.id}')"><i></i><span>${esc(short)}${st.r ? `<em>${fmtNum(st.r.temperature)}°</em>` : ''}</span></button>`;
     };
     const sel = LM.loggers.find(x => x.id === LM.sel);
     let card = '';
