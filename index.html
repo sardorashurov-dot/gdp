@@ -2764,7 +2764,9 @@ async function goTempLog() {
         .eq('pending_recorder', window.__gdpStaffId).is('recorded_by', null),
     ]);
     const pendingMine = (pendQ && pendQ.count) || 0;
-    const pendingBanner = pendingMine > 0
+    const pendingBanner = (pendingMine === 0 && canAdminWarehouse())
+      ? `<div style="margin:6px 0"><button class="btn-outline" onclick="goTempConfirm()">⏳ Загруженные записи (ожидают подтверждения)</button></div>`
+      : pendingMine > 0
       ? `<div class="alert alert-warn" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">⏳ <span style="flex:1">Ждут вашего подтверждения: <b>${pendingMine}</b> записей журнала</span><button class="btn-primary" onclick="goTempConfirm()">Проверить и подтвердить</button></div>` : '';
 
     // Group by date
@@ -2810,6 +2812,7 @@ async function goTempLog() {
         <h2>Ф-СД-06 · Т° и влажность</h2>
         ${canEditWarehouse() ? `<button class="btn-primary" onclick="goTempNew()">+ Запись</button>` : ''}
         <button class="btn-outline" onclick="gdpJournalPrintForm('Ф-СД-06')">🖨 Ф-СД-06 на бланке</button>
+        ${canAdminWarehouse() ? `<button class="btn-outline" onclick="goTempImport()">⬆ Загрузить журнал (Word)</button>` : ''}
       </div>
       ${pendingBanner}
       ${todayAlert}
@@ -2825,6 +2828,146 @@ async function goTempLog() {
 }
 
 
+/* ── Просмотр ожидающих записей одного логгера (проверка и правка до подтверждения) ── */
+async function goTempPendingList(code, onlyBad) {
+  setScreen('temp-confirm', loadingHtml('Загрузка…'));
+  try {
+    let q = window.sb.from('temp_humidity_log').select('*').eq('org_id', window.__gdpOrgId).eq('logger_code', code)
+      .not('pending_recorder', 'is', null).is('recorded_by', null).order('record_date').order('record_time');
+    if (onlyBad) q = q.eq('temp_in_range', false);
+    const { data, error } = await q;
+    if (error) throw error;
+    const rows = (data || []).map(r => `<tr${r.temp_in_range === false ? ' style="background:#fdecea"' : ''}>
+      <td>${fmtDate(r.record_date)}</td><td>${esc(String(r.record_time || '').slice(0, 5))}</td>
+      <td>${r.temperature}°C</td><td>${r.humidity != null ? r.humidity + '%' : '—'}</td>
+      <td>${esc(r.recorded_by_name || '—')}</td><td>${esc(r.notes || '')}</td>
+      <td>${canEditWarehouse() ? `<button class="btn-sm" onclick="editTempRecord(${gdpQ(r.id)})">✏️</button>` : ''}</td></tr>`).join('');
+    setScreen('temp-confirm', `
+      <div class="screen-header"><button class="btn-back" onclick="goTempConfirm()">← Подтверждение</button><h2>${esc(code)} · ожидают</h2>
+        <button class="btn-outline" onclick="goTempPendingList(${gdpQ(code)}, ${onlyBad ? 'false' : 'true'})">${onlyBad ? 'Показать все' : 'Только вне нормы'}</button></div>
+      <p>${(data || []).length} записей. Ошибку можно исправить кнопкой ✏️: запись останется «ожидает подтверждения».</p>
+      <table class="data-table"><thead><tr><th>Дата</th><th>Время</th><th>Т°</th><th>Влажн.</th><th>Записано</th><th>Замечания</th><th></th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="7" class="empty">Нет записей</td></tr>'}</tbody></table>`);
+  } catch (e) { showError('Ошибка: ' + e.message); }
+}
+
+/* ── Загрузка журнала Ф-СД-06 из Word: записи встают «ожидает подтверждения» на ответственного ── */
+async function goTempImport() {
+  const [{ data: loggers }, { data: staff }] = await Promise.all([
+    window.sb.from('loggers').select('id,logger_code,zone_id,location').eq('org_id', window.__gdpOrgId).eq('is_active', true).order('logger_code'),
+    window.sb.from('staff').select('id,full_name,role,position').eq('org_id', window.__gdpOrgId).order('full_name'),
+  ]);
+  window.__tiLoggers = loggers || []; window.__tiStaff = staff || [];
+  setScreen('temp-import', `
+    <div class="screen-header"><button class="btn-back" onclick="goTempLog()">← Журнал</button><h2>Загрузка журнала Ф-СД-06</h2></div>
+    <p>Выберите Word-файл журнала (.docx) на бланке Ф-СД-06. Записи загрузятся как <b>«ожидает подтверждения»</b>: подпись на бланке появится только после того, как ответственный сам их проверит и подтвердит.</p>
+    <input type="file" id="ti-file" accept=".docx" multiple onchange="tiParse()">
+    <div id="ti-out" style="margin-top:14px"></div>`);
+}
+
+function _tiNum(v) { const x = parseFloat(String(v || '').replace(/[^\d,.\-]/g, '').replace(',', '.')); return isNaN(x) ? null : x; }
+
+async function tiParse() {
+  const files = [...document.getElementById('ti-file').files], out = document.getElementById('ti-out');
+  if (!files.length) return;
+  out.innerHTML = loadingHtml('Читаю файлы…');
+  try {
+    if (!window.JSZip) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = new URL('jszip.min.js', document.baseURI).href; sc.onload = ok; sc.onerror = () => no(new Error('Не загрузился JSZip')); document.head.appendChild(sc); });
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', td = today();
+    window.__tiSets = [];
+    for (const f of files) {
+      const zip = await JSZip.loadAsync(await f.arrayBuffer());
+      const doc = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
+      const recs = []; let day = null, bad = [];
+      for (const tr of doc.getElementsByTagNameNS(W, 'tr')) {
+        const c = [...tr.childNodes].filter(n => n.localName === 'tc').map(tc => tc.textContent.trim());
+        if (c.length < 6) continue;
+        const m = c[0].match(/^(\d{2})\.(\d{2})\.(\d{4})$/);
+        if (m) day = `${m[3]}-${m[2]}-${m[1]}`;
+        const tm = (c[1].match(/^(\d{1,2}):(\d{2})$/) || [])[0];
+        if (!day || !tm) continue;
+        const t = _tiNum(c[3]), h = _tiNum(c[4]);
+        if (t == null) continue;                                   // пустая строка — не загружаем
+        if (day > td) { bad.push(`${fmtDate(day)} ${tm} — дата в будущем`); continue; }
+        recs.push({ date: day, time: tm.padStart(5, '0'), serial: c[2], t, h, who: c[5], notes: (c[6] && c[6] !== '–' && c[6] !== '-') ? c[6] : '' });
+      }
+      const serial = (recs.find(r => /TZ\d+/i.test(r.serial)) || {}).serial || ((f.name.match(/TZ\d+/i) || [])[0] || '');
+      window.__tiSets.push({ file: f.name, serial, recs, bad });
+    }
+    tiRender();
+  } catch (e) { out.innerHTML = `<div class="alert alert-warn">Не удалось прочитать файл: ${esc(e.message)}</div>`; }
+}
+
+function _tiGuessStaff(who) {
+  const S = window.__tiStaff || [], w = String(who || '').toLowerCase();
+  const by = role => (S.find(s => s.role === role) || {}).id;
+  if (/зав/.test(w)) return by('warehouse_manager');
+  if (/упол|ул\b/.test(w)) return by('admin') || by('quality_director');
+  if (/кладов/.test(w)) return by('storekeeper');
+  const f = S.find(s => s.full_name && w && w.includes(String(s.full_name).toLowerCase().split(' ')[0]));
+  return f ? f.id : '';
+}
+
+function tiRender() {
+  const out = document.getElementById('ti-out'), L = window.__tiLoggers, S = window.__tiStaff;
+  const staffOpt = sel => `<option value="">— выберите —</option>` + S.map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.full_name)}${s.position ? ' · ' + esc(s.position) : ''}</option>`).join('');
+  out.innerHTML = window.__tiSets.map((st, i) => {
+    const lg = L.find(l => l.logger_code === st.serial);
+    const whos = [...new Set(st.recs.map(r => r.who || '—'))];
+    st.map = st.map || Object.fromEntries(whos.map(w => [w, _tiGuessStaff(w)]));
+    const d1 = st.recs.length ? st.recs[0].date : null, d2 = st.recs.length ? st.recs[st.recs.length - 1].date : null;
+    return `<div class="card" style="padding:12px;margin-bottom:12px;border:1px solid #e3e8ef;border-radius:10px">
+      <b>${esc(st.file)}</b><br>
+      Логгер: <select id="ti-lg-${i}">${L.map(l => `<option value="${l.id}" ${lg && lg.id === l.id ? 'selected' : ''}>${esc(l.logger_code)}${l.location ? ' · ' + esc(l.location) : ''}</option>`).join('')}</select>
+      ${lg ? '' : `<div class="alert alert-warn">Логгер ${esc(st.serial || '?')} не найден в приложении — выберите вручную или сначала добавьте его.</div>`}
+      <div style="margin:6px 0">Записей: <b>${st.recs.length}</b>${d1 ? ` · ${fmtDate(d1)} — ${fmtDate(d2)}` : ''}</div>
+      ${st.bad.length ? `<div class="alert alert-warn">Пропущено ${st.bad.length}: ${esc(st.bad.slice(0, 3).join('; '))}${st.bad.length > 3 ? '…' : ''}</div>` : ''}
+      ${whos.map(w => `<div style="margin:4px 0">«${esc(w)}» (${st.recs.filter(r => (r.who || '—') === w).length}) → подтверждает:
+        <select onchange="window.__tiSets[${i}].map[${gdpQ(w)}]=this.value">${staffOpt(st.map[w])}</select></div>`).join('')}
+    </div>`;
+  }).join('') + `<button class="btn-primary" id="ti-go" onclick="tiImport()">Загрузить как «ожидает подтверждения»</button><div id="ti-msg" style="margin-top:10px"></div>`;
+}
+
+async function tiImport() {
+  const msg = document.getElementById('ti-msg'), btn = document.getElementById('ti-go');
+  const S = window.__tiStaff, L = window.__tiLoggers;
+  btn.disabled = true; btn.textContent = 'Загружаю…'; msg.textContent = '';
+  try {
+    const { data: zones } = await window.sb.from('storage_zones').select('*').eq('org_id', window.__gdpOrgId);
+    let added = 0, dup = 0; const rep = [];
+    for (let i = 0; i < window.__tiSets.length; i++) {
+      const st = window.__tiSets[i], lg = L.find(l => l.id === document.getElementById('ti-lg-' + i).value);
+      if (!lg) throw new Error('Не выбран логгер для ' + st.file);
+      const miss = Object.entries(st.map).filter(([w, v]) => !v).map(([w]) => w);
+      if (miss.length) throw new Error(`${st.file}: выберите, кто подтверждает «${miss.join('», «')}»`);
+      const z = (zones || []).find(z => z.id === lg.zone_id) || {};
+      const { data: ex } = await window.sb.from('temp_humidity_log').select('record_date,record_time').eq('logger_code', lg.logger_code)
+        .gte('record_date', st.recs[0]?.date || '1900-01-01').lte('record_date', st.recs[st.recs.length - 1]?.date || '1900-01-01');
+      const have = new Set((ex || []).map(e => e.record_date + ' ' + String(e.record_time).slice(0, 5)));
+      const rows = st.recs.filter(r => !have.has(r.date + ' ' + r.time)).map(r => {
+        const sid = st.map[r.who || '—'], s = S.find(x => x.id === sid) || {};
+        const inT = z.temp_min == null || (r.t >= z.temp_min && r.t <= z.temp_max);
+        const inH = r.h == null || z.hum_min == null || (r.h >= z.hum_min && r.h <= z.hum_max);
+        return { org_id: window.__gdpOrgId, record_date: r.date, record_time: r.time, zone_id: lg.zone_id || null, zone_name: z.zone_name || null,
+          logger_id: lg.id, logger_code: lg.logger_code, temperature: r.t, humidity: r.h,
+          temp_min: z.temp_min ?? null, temp_max: z.temp_max ?? null, hum_min: z.hum_min ?? null, hum_max: z.hum_max ?? null,
+          temp_in_range: inT && inH, notes: r.notes || null, recorded_by: null,
+          recorded_by_name: (typeof shortName === 'function' ? shortName(s.full_name) : s.full_name) || null,
+          pending_recorder: sid, source: 'import: ' + st.file };
+      });
+      dup += st.recs.length - rows.length;
+      for (let k = 0; k < rows.length; k += 500) {
+        const { error } = await window.sb.from('temp_humidity_log').insert(rows.slice(k, k + 500));
+        if (error) throw error;
+      }
+      added += rows.length; rep.push(`${lg.logger_code}: ${rows.length}`);
+    }
+    msg.style.color = '#1e8e3e';
+    msg.innerHTML = `✓ Загружено ${added} записей (${esc(rep.join(', '))})${dup ? `, пропущено уже имеющихся: ${dup}` : ''}. Они ждут подтверждения ответственным.`;
+    btn.textContent = 'Готово';
+  } catch (e) { msg.style.color = '#c0392b'; msg.textContent = 'Ошибка: ' + e.message; btn.disabled = false; btn.textContent = 'Загрузить как «ожидает подтверждения»'; }
+}
+
 /* ── Подтверждение загруженных записей журнала Ф-СД-06 (подписывает сам ответственный) ── */
 async function goTempConfirm() {
   setScreen('temp-confirm', loadingHtml('Загрузка…'));
@@ -2835,17 +2978,30 @@ async function goTempConfirm() {
     if (error) throw error;
     const by = {};
     (data || []).forEach(r => { const k = r.logger_code || '—'; const o = by[k] || (by[k] = { n: 0, bad: 0, d1: r.record_date, d2: r.record_date, src: r.source }); o.n++; if (r.temp_in_range === false) o.bad++; if (r.record_date < o.d1) o.d1 = r.record_date; if (r.record_date > o.d2) o.d2 = r.record_date; });
-    const rowsH = Object.entries(by).map(([k, o]) => `<tr><td>${esc(k)}</td><td>${fmtDate(o.d1)} — ${fmtDate(o.d2)}</td><td>${o.n}</td><td>${o.bad ? '🔴 ' + o.bad : '—'}</td></tr>`).join('');
+    const rowsH = Object.entries(by).map(([k, o]) => `<tr><td>${esc(k)}</td><td>${fmtDate(o.d1)} — ${fmtDate(o.d2)}</td><td>${o.n}</td><td>${o.bad ? '🔴 ' + o.bad : '—'}</td><td><button class="btn-sm" onclick="goTempPendingList(${gdpQ(k)})">Записи</button></td></tr>`).join('');
     const total = (data || []).length, td = today();
+    let allH = '';
+    if (canAdminWarehouse()) {
+      const { data: all } = await window.sb.from('temp_humidity_log').select('logger_code,recorded_by_name,pending_recorder')
+        .eq('org_id', window.__gdpOrgId).not('pending_recorder', 'is', null).is('recorded_by', null).limit(20000);
+      const g = {};
+      (all || []).forEach(r => { const k = (r.logger_code || '—') + '|' + (r.recorded_by_name || '—'); g[k] = (g[k] || 0) + 1; });
+      const ks = Object.keys(g).sort();
+      if (ks.length) allH = `<h3 style="margin-top:22px">Все загруженные, ждут подтверждения</h3>
+        <table class="data-table"><thead><tr><th>Логгер</th><th>Подтверждает</th><th>Записей</th><th></th></tr></thead><tbody>
+        ${ks.map(k => { const [lc, nm] = k.split('|'); return `<tr><td>${esc(lc)}</td><td>${esc(nm)}</td><td>${g[k]}</td><td><button class="btn-sm" onclick="goTempPendingList(${gdpQ(lc)})">Записи</button></td></tr>`; }).join('')}
+        </tbody></table>`;
+    }
     const html = `
       <div class="screen-header"><button class="btn-back" onclick="goTempLog()">← Журнал</button><h2>Подтверждение записей</h2></div>
       ${total ? `
       <p>Здесь записи журнала Ф-СД-06, которые загружены из сверенных файлов и записаны на вас. Пока вы их не подтвердите, на печатном бланке вашей подписи у них нет.</p>
-      <table class="data-table"><thead><tr><th>Логгер</th><th>Период</th><th>Записей</th><th>Вне нормы</th></tr></thead><tbody>${rowsH}</tbody></table>
+      <table class="data-table"><thead><tr><th>Логгер</th><th>Период</th><th>Записей</th><th>Вне нормы</th><th></th></tr></thead><tbody>${rowsH}</tbody></table>
       <label style="display:flex;gap:10px;margin:16px 0;align-items:flex-start"><input type="checkbox" id="tc-ok" style="margin-top:4px">
         <span>Я проверил эти записи по первоисточнику, они верны, и подтверждаю их своей подписью. Дата подтверждения: <b>${fmtDate(td)}</b> (сегодня, задним числом не меняется).</span></label>
       <button class="btn-primary" id="tc-btn" onclick="doTempConfirm()">Подтвердить ${total} записей</button>
-      <div id="tc-msg" style="margin-top:10px"></div>` : '<p>Нет записей, ожидающих вашего подтверждения.</p>'}`;
+      <div id="tc-msg" style="margin-top:10px"></div>` : '<p>Нет записей, ожидающих вашего подтверждения.</p>'}
+      ${allH}`;
     setScreen('temp-confirm', html);
   } catch (e) { showError('Ошибка: ' + e.message); }
 }
@@ -2868,6 +3024,7 @@ async function doTempConfirm() {
 function goTempNew() { _renderTempForm(null); }
 async function editTempRecord(id) {
   const { data: r } = await window.sb.from('temp_humidity_log').select('*').eq('id', id).single();
+  window.__tempEditOrig = r;
   _renderTempForm(r);
 }
 
@@ -2971,6 +3128,10 @@ async function saveTempRecord(e, id) {
   };
   try {
     if (id) {
+      const o = window.__tempEditOrig;
+      if (o && o.id === id && o.pending_recorder && !o.recorded_by) {   // загруженная запись: остаётся «ожидает подтверждения»
+        delete payload.recorded_by; delete payload.recorded_by_name;
+      }
       const { error } = await window.sb.from('temp_humidity_log').update(payload).eq('id', id);
       if (error) throw error;
     } else {
