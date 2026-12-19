@@ -4521,6 +4521,39 @@ function renderVehicleList() {
 
 /* ─────────────────────────── КАРТОЧКА ТС ─────────────────────────── */
 
+/* ── Документы ТС (справки, паспорта установок и т.п.) ── */
+async function vehFileUpload(vid, input) {
+  const msg = document.getElementById('vf-msg'); const files = [...input.files]; if (!files.length) return;
+  msg.textContent = 'Загружаю…';
+  try {
+    const { data: v } = await window.sb.from('vehicles').select('files').eq('id', vid).single();
+    const list = (v && v.files) || [];
+    for (const f of files) {
+      const safe = f.name.replace(/[^\w.\-]+/g, '_');
+      const path = `${window.__gdpOrgId}/vehicles/${vid}/${Date.now().toString(36)}-${safe}`;
+      const { error } = await window.sb.storage.from('gdp-docs').upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false });
+      if (error) throw error;
+      list.push({ name: f.name, path, uploaded_at: new Date().toISOString(), by: window.__gdpStaffName || '' });
+    }
+    const { error: e2 } = await window.sb.from('vehicles').update({ files: list }).eq('id', vid);
+    if (e2) throw e2;
+    openVehicleCard(vid);
+  } catch (e) { msg.style.color = '#c0392b'; msg.textContent = 'Ошибка: ' + e.message; }
+}
+async function vehFileOpen(path) {
+  const w = window.open('', '_blank');
+  const { data, error } = await window.sb.storage.from('gdp-docs').createSignedUrl(path, 600);
+  if (error) { if (w) w.close(); showError('Ошибка: ' + error.message); return; }
+  if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+}
+async function vehFileDel(vid, idx) {
+  if (!confirm('Убрать этот файл из карточки ТС?')) return;
+  const { data: v } = await window.sb.from('vehicles').select('files').eq('id', vid).single();
+  const list = ((v && v.files) || []).filter((_, i) => i !== idx);
+  const { error } = await window.sb.from('vehicles').update({ files: list }).eq('id', vid);
+  if (error) showError('Ошибка: ' + error.message); else openVehicleCard(vid);
+}
+
 async function openVehicleCard(vehicleId) {
   showScreen('vehicle-card');
   TK.currentVehicle = TK.vehicles.find(v => v.id === vehicleId) || null;
@@ -4586,7 +4619,7 @@ async function openVehicleCard(vehicleId) {
           <div class="info-row"><span class="info-key">Режим хранения</span>
             <span class="info-val" style="color:#2F55E4;font-weight:700">${esc(vehRegime(v))}</span></div>
           <div class="info-row"><span class="info-key">Оборудование</span>
-            <span class="info-val">${esc(v.cooling_equipment || '—')}</span></div>
+            <span class="info-val">${esc(v.cooling_equipment || (v.has_refrigerator ? 'Рефрижератор' : '—'))}</span></div>
         </div>
 
         <div class="info-block" style="margin:0 16px 12px">
@@ -4600,13 +4633,23 @@ async function openVehicleCard(vehicleId) {
         <div class="info-block" style="margin:0 16px 12px">
           <div class="info-block-title">Квалификация и валидация (ВМП-02)</div>
           <div class="info-row"><span class="info-key">Квалификация (зима)</span>
-            <span class="info-val">${esc(v.qual_winter || '09.02.2026')}</span></div>
+            <span class="info-val">${esc(v.qual_winter || '—')}</span></div>
           <div class="info-row"><span class="info-key">Валидация (зима)</span>
-            <span class="info-val">${esc(v.valid_winter || '10.02.2026')}</span></div>
+            <span class="info-val">${esc(v.valid_winter || '—')}</span></div>
           <div class="info-row"><span class="info-key">Квалификация (лето)</span>
-            <span class="info-val">${esc(v.qual_summer || '15.07.2026')}</span></div>
+            <span class="info-val">${esc(v.qual_summer || '—')}</span></div>
           <div class="info-row"><span class="info-key">Валидация (лето)</span>
-            <span class="info-val">${esc(v.valid_summer || '16.07.2026')}</span></div>
+            <span class="info-val">${esc(v.valid_summer || '—')}</span></div>
+        </div>
+
+        ${v.notes ? `<div class="info-block" style="margin:0 16px 12px"><div class="info-block-title">Примечание</div><div style="font-size:13px">${esc(v.notes)}</div></div>` : ''}
+
+        <div class="info-block" style="margin:0 16px 12px">
+          <div class="info-block-title">Документы ТС</div>
+          ${(v.files || []).map((f, i) => `<div class="info-row"><span class="info-key">📄 ${esc(f.name)}</span>
+            <span class="info-val"><button class="btn-sm" onclick="vehFileOpen(${gdpQ(f.path)})">Открыть</button>${canEditWarehouse() ? ` <button class="btn-sm" onclick="vehFileDel(${gdpQ(v.id)}, ${i})">🗑</button>` : ''}</span></div>`).join('') || '<div style="font-size:13px;color:#94A3B8">Файлов нет</div>'}
+          ${canEditWarehouse() ? `<label class="btn-secondary" style="display:inline-block;margin-top:8px;font-size:13px;cursor:pointer">+ Прикрепить файл
+            <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" style="display:none" onchange="vehFileUpload(${gdpQ(v.id)}, this)"></label><span id="vf-msg" style="font-size:12px;margin-left:8px"></span>` : ''}
         </div>
 
         <!-- Быстрые действия -->
