@@ -4293,7 +4293,7 @@ async function fetchTransportLogs(vehicleId = null, limit = 50) {
       route_from, route_to, cargo_type, cargo_regime,
       departure_temp, arrival_temp, max_temp, min_temp,
       logger_id, deviation, deviation_reason, corrective_action,
-      responsible_id, status, notes,
+      responsible_id, status, notes, regimes, files,
       vehicles(reg_number, model),
       staff:responsible_id(full_name)
     `)
@@ -4417,7 +4417,7 @@ async function initTransportHub() {
           <span class="alert-icon">🚨</span>
           <span class="alert-text">
             ${esc(l.vehicles?.reg_number)} · ${fmtDate(l.trip_date)}:
-            темп. max <b>${esc(l.max_temp)}°C</b> — ${esc(l.deviation_reason || 'отклонение')}
+            темп. max <b>${esc(tkRows(l).map(r => r.max_temp ?? '—').join(' / '))}°C</b> — ${esc(l.deviation_reason || 'отклонение')}
           </span>
           <span class="alert-arrow">›</span>
         </div>`).join('');
@@ -4575,8 +4575,8 @@ async function vehEdit(vid) {
   detailEl.innerHTML = `<div class="info-block" style="margin:0 16px 12px">
     ${F('reg_number', 'Гос. номер *')}${F('brand', 'Марка')}${F('model', 'Модель')}${F('year', 'Год', 'number')}
     ${F('capacity_kg', 'Грузоподъёмность, кг', 'number')}
-    ${F('cargo_regime', 'Режим перевозки (например +15/+25°C)')}
-    <div style="display:flex;gap:10px">${F('temp_min', 'Т° мин', 'number', 'step="0.1"')}${F('temp_max', 'Т° макс', 'number', 'step="0.1"')}</div>
+    <div style="margin-bottom:10px;font-size:13px">Режим температуры при перевозке (можно несколько)
+      ${TK_REGIMES.map(r => `<label style="display:flex;gap:8px;align-items:center;padding:7px 0"><input type="checkbox" class="ve-regime" value="${r}" ${tkParseRegimes(v.cargo_regime).includes(r) ? 'checked' : ''} style="width:18px;height:18px"> ${r}</label>`).join('')}</div>
     ${C('has_refrigerator', 'Рефрижератор')}${C('is_own', 'Собственное ТС')}${C('is_active', 'Активно')}
     ${F('contractor_name', 'Перевозчик (если наёмное)')}${F('driver_name', 'Водитель, ФИО')}${F('driver_phone', 'Телефон водителя', 'tel')}
     <label style="display:block;margin-bottom:10px;font-size:13px">Примечание<br><textarea id="ve-notes" rows="3" style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px">${esc(v.notes || '')}</textarea></label>
@@ -4589,9 +4589,10 @@ async function vehEdit(vid) {
 async function vehSave(vid) {
   const g = k => document.getElementById('ve-' + k), msg = document.getElementById('ve-msg');
   const num = k => g(k).value === '' ? null : Number(g(k).value);
+  const regs = [...document.querySelectorAll('.ve-regime:checked')].map(x => x.value);
   const p = { reg_number: g('reg_number').value.trim(), brand: g('brand').value.trim() || null, model: g('model').value.trim() || null,
-    year: num('year'), capacity_kg: num('capacity_kg'), cargo_regime: g('cargo_regime').value.trim() || null,
-    temp_min: num('temp_min'), temp_max: num('temp_max'), has_refrigerator: g('has_refrigerator').checked, is_own: g('is_own').checked,
+    year: num('year'), capacity_kg: num('capacity_kg'), cargo_regime: regs.join(', ') || null,
+    temp_min: regs.length === 1 ? regimeLimits(regs[0]).min[0] : null, temp_max: regs.length === 1 ? regimeLimits(regs[0]).min[1] : null, has_refrigerator: g('has_refrigerator').checked, is_own: g('is_own').checked,
     is_active: g('is_active').checked, contractor_name: g('contractor_name').value.trim() || null,
     driver_name: g('driver_name').value.trim() || null, driver_phone: g('driver_phone').value.trim() || null, notes: g('notes').value.trim() || null };
   if (!p.reg_number) { msg.style.color = '#c0392b'; msg.textContent = 'Укажите гос. номер'; return; }
@@ -4628,10 +4629,11 @@ async function vehFileUpload(vid, input) {
   } catch (e) { msg.style.color = '#c0392b'; msg.textContent = 'Ошибка: ' + e.message; }
 }
 async function vehFileOpen(path) {
-  const w = window.open('', '_blank');
+  const tg = window.Telegram?.WebApp, inTg = !!(tg && tg.initData);
+  const w = inTg ? null : window.open('', '_blank');
   const { data, error } = await window.sb.storage.from('gdp-docs').createSignedUrl(path, 600);
-  if (error) { if (w) w.close(); showError('Ошибка: ' + error.message); return; }
-  if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
+  if (error) { if (w) w.close(); alert('Не удалось открыть файл: ' + error.message); return; }
+  if (inTg) tg.openLink(data.signedUrl); else if (w) w.location = data.signedUrl; else location.href = data.signedUrl;
 }
 async function vehFileDel(vid, idx) {
   if (!confirm('Убрать этот файл из карточки ТС?')) return;
@@ -4742,8 +4744,21 @@ async function openVehicleCard(vehicleId) {
           <div class="info-block-title">Документы ТС</div>
           ${(v.files || []).map((f, i) => `<div class="info-row"><span class="info-key">📄 ${esc(f.name)}</span>
             <span class="info-val"><button class="btn-sm" onclick="vehFileOpen(${gdpQ(f.path)})">Открыть</button>${canEditWarehouse() ? ` <button class="btn-sm" onclick="vehFileDel(${gdpQ(v.id)}, ${i})">🗑</button>` : ''}</span></div>`).join('') || '<div style="font-size:13px;color:#94A3B8">Файлов нет</div>'}
-          ${canEditWarehouse() ? `<label class="btn-secondary" style="display:inline-block;margin-top:8px;font-size:13px;cursor:pointer">+ Прикрепить файл
+          ${canEditWarehouse() ? `<label class="btn-secondary" style="display:inline-flex;align-items:center;margin-top:8px;font-size:13px;cursor:pointer">+ Прикрепить файл
             <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" style="display:none" onchange="vehFileUpload(${gdpQ(v.id)}, this)"></label><span id="vf-msg" style="font-size:12px;margin-left:8px"></span>` : ''}
+        </div>
+
+        <div class="info-block" style="margin:0 16px 12px">
+          <div class="info-block-title">Записи температуры (файлы логгера)</div>
+          ${[...(v.temp_files || [])].sort((a, b) => String(b.date_from).localeCompare(String(a.date_from))).map((f, i) => tkFileRow(f, i, canEditWarehouse() ? `vehTempDel(${gdpQ(v.id)}, ${gdpQ(f.path)})` : '')).join('') || '<div style="font-size:13px;color:#94A3B8;padding:10px 16px">Файлов пока нет</div>'}
+          ${canEditWarehouse() ? `<div style="padding:10px 16px 14px;font-size:13px">
+            <div style="display:flex;gap:10px;margin-bottom:10px">
+              <label style="flex:1;min-width:0">Запись с<br><input type="date" class="form-input" id="vt-from" max="${today()}"></label>
+              <label style="flex:1;min-width:0">по<br><input type="date" class="form-input" id="vt-to" max="${today()}"></label></div>
+            <input type="hidden" id="vt-logger" value="${esc((v.loggers || []).filter(l => l.is_active).map(l => l.logger_code).join(', '))}">
+            <label class="btn-secondary" style="display:inline-flex;align-items:center;font-size:13px;cursor:pointer">+ Загрузить запись температуры
+              <input type="file" multiple accept="${TK_FILE_ACCEPT}" style="display:none" onchange="vehTempAdd(${gdpQ(v.id)}, this)"></label>
+            <div id="vt-msg" role="status" style="margin-top:8px;color:#64748B">PDF, Excel, CSV или фото</div></div>` : ''}
         </div>
 
         <!-- Быстрые действия -->
@@ -4805,7 +4820,7 @@ function renderTlogMiniList(logs, vehicleId) {
             </div>
             <div style="text-align:right">
               <div style="font-size:14px;font-weight:700;color:${hasDeviation ? '#D93A3F' : '#16A34A'}">
-                ${l.max_temp != null ? l.max_temp + '°' : '—'}
+                ${tkRows(l).map(r => r.max_temp != null ? r.max_temp + '°' : '—').join(' / ')}
               </div>
               <div style="font-size:10px;color:#94A3B8">max</div>
             </div>
@@ -4857,9 +4872,6 @@ function renderTlogList(logs) {
   el.innerHTML = filtered.map(l => {
     const hasDeviation = l.deviation;
     const regime = l.cargo_regime || l.cargo_type || '—';
-    const minOk = !isOutOfRange(l.min_temp, ...regimeLimits(l.cargo_regime).min);
-    const maxOk = !isOutOfRange(l.max_temp, ...regimeLimits(l.cargo_regime).max);
-    const tempOk = minOk && maxOk;
 
     return `
       <div class="doc-row" onclick="openTlogDetail(${gdpQ(l.id)})">
@@ -4873,18 +4885,10 @@ function renderTlogList(logs) {
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
           <div>
             <span style="font-size:11px;color:#94A3B8">${fmtDate(l.trip_date)} · ${esc(regime)}</span><br>
-            <span style="font-size:11px;color:#64748B">${esc(l.staff?.full_name || '—')}</span>
+            <span style="font-size:11px;color:#64748B">${esc(l.staff?.full_name || '—')}${(l.files || []).length ? ' · 📈 ' + l.files.length : ''}</span>
           </div>
           <div style="text-align:right">
-            <div style="font-size:13px;font-weight:700">
-              <span style="color:${l.departure_temp != null ? '#0B1030' : '#94A3B8'}">
-                ${l.departure_temp != null ? l.departure_temp + '°' : '—'}
-              </span>
-              <span style="color:#94A3B8;font-weight:400"> → </span>
-              <span style="color:${l.arrival_temp != null ? '#0B1030' : '#94A3B8'}">
-                ${l.arrival_temp != null ? l.arrival_temp + '°' : '—'}
-              </span>
-            </div>
+            ${tkRows(l).map(r => `<div style="font-size:13px;font-weight:700;white-space:nowrap">${r.departure_temp ?? '—'}° <span style="color:#94A3B8;font-weight:400">→</span> ${r.arrival_temp ?? '—'}°</div>`).join('')}
             <div style="font-size:10px;color:#94A3B8">отпр → прибытие</div>
           </div>
         </div>
@@ -4892,16 +4896,79 @@ function renderTlogList(logs) {
   }).join('');
 }
 
-/** Определить допустимые лимиты по режиму хранения */
+/** Режимы перевозки: можно выбрать несколько */
+const TK_REGIMES = ['+15/+25°C', '+2/+8°C', '+8/+15°C'];
+function tkParseRegimes(text) {
+  return TK_REGIMES.filter(r => String(text || '').replace(/[\s+°CС]/g, '').split(/[,;]/).includes(r.replace(/[+°C]/g, '')));
+}
+/** Определить допустимые лимиты по одному режиму хранения */
 function regimeLimits(regime) {
-  if (!regime) return { min: [-Infinity, Infinity], max: [-Infinity, Infinity] };
-  if (regime.includes('+2') || regime.includes('2/8'))
-    return { min: [2, 8], max: [2, 8] };
-  if (regime.includes('+8') || regime.includes('8/15'))
-    return { min: [8, 15], max: [8, 15] };
-  if (regime.includes('+15') || regime.includes('15/25'))
-    return { min: [15, 25], max: [15, 25] };
-  return { min: [-Infinity, Infinity], max: [-Infinity, Infinity] };
+  const m = String(regime || '').match(/(-?\d+)\s*\/\s*\+?(-?\d+)/);
+  const r = m ? [Number(m[1]), Number(m[2])] : [-Infinity, Infinity];
+  return { min: r, max: r };
+}
+/** Показания рейса: отдельная строка на каждый режим */
+function tkRows(l) {
+  if (Array.isArray(l.regimes) && l.regimes.length) return l.regimes;
+  return [{ regime: l.cargo_regime, logger_id: l.logger_id, departure_temp: l.departure_temp, arrival_temp: l.arrival_temp, max_temp: l.max_temp, min_temp: l.min_temp }];
+}
+const TK_TEMPS = [['departure_temp', 'При отправлении'], ['arrival_temp', 'При прибытии'], ['max_temp', 'Максимум'], ['min_temp', 'Минимум']];
+function tkBad(row, k) { const [a, b] = regimeLimits(row.regime).min; return isOutOfRange(row[k], a, b); }
+
+/* ── Файлы с записью температуры (PDF, Excel, CSV с логгера) ── */
+const TK_FILE_ACCEPT = '.pdf,.csv,.txt,.xls,.xlsx,.jpg,.jpeg,.png';
+async function tkUploadFile(dir, f, extra) {
+  const path = `${window.__gdpOrgId}/${dir}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}-${f.name.replace(/[^\w.\-]+/g, '_')}`;
+  const { error } = await window.sb.storage.from('gdp-docs').upload(path, f, { contentType: f.type || 'application/octet-stream', upsert: false });
+  if (error) throw new Error(`файл «${f.name}»: ${error.message}`);
+  return { name: f.name, path, uploaded_at: new Date().toISOString(), by: window.__gdpStaffName || '', ...extra };
+}
+function tkMsg(id, text, bad) {
+  const el = document.getElementById(id); if (!el) return;
+  el.style.color = bad ? '#c0392b' : '#64748B'; el.textContent = text;
+}
+function tkFileRow(f, i, del) {
+  return `<div class="info-row"><span class="info-key" style="min-width:0;overflow-wrap:anywhere">📈 ${esc(f.name)}<br>
+      <small style="color:#94A3B8">${[f.regime, f.date_from ? fmtDate(f.date_from) + (f.date_to && f.date_to !== f.date_from ? ' – ' + fmtDate(f.date_to) : '') : '', f.logger, 'загружен ' + fmtDate(f.uploaded_at), f.by].filter(Boolean).map(esc).join(' · ')}</small></span>
+    <span class="info-val" style="white-space:nowrap"><button class="btn-sm" onclick="vehFileOpen(${gdpQ(f.path)})">Открыть</button>${del ? ` <button class="btn-sm" onclick="${del}" aria-label="Убрать файл">🗑</button>` : ''}</span></div>`;
+}
+async function tlogFileAdd(id, input) {
+  const files = [...input.files]; if (!files.length) return;
+  const regime = document.getElementById('tf-regime')?.value || '';
+  tkMsg('tf-msg', 'Загружаю…');
+  const { data: l, error: e0 } = await window.sb.from('transport_logs').select('files').eq('id', id).single();
+  if (e0) return tkMsg('tf-msg', 'Ошибка: ' + e0.message, true);
+  const list = [...(l.files || [])]; let fail = '';
+  for (const f of files) { try { list.push(await tkUploadFile('transport/' + id, f, { regime })); } catch (e) { fail = e.message; break; } }
+  const { error } = await window.sb.from('transport_logs').update({ files: list }).eq('id', id);
+  if (error || fail) return tkMsg('tf-msg', 'Ошибка: ' + (fail || error.message), true);
+  openTlogDetail(id);
+}
+async function tlogFileDel(id, path) {
+  if (!confirm('Убрать этот файл из записи рейса?')) return;
+  const { data: l } = await window.sb.from('transport_logs').select('files').eq('id', id).single();
+  const { error } = await window.sb.from('transport_logs').update({ files: ((l && l.files) || []).filter(f => f.path !== path) }).eq('id', id);
+  if (error) tkMsg('tf-msg', 'Ошибка: ' + error.message, true); else openTlogDetail(id);
+}
+async function vehTempAdd(vid, input) {
+  const files = [...input.files]; if (!files.length) return;
+  const a = document.getElementById('vt-from').value, b = document.getElementById('vt-to').value;
+  if (!a || !b || a > b) { input.value = ''; return tkMsg('vt-msg', 'Сначала укажите период записи: с какой и по какую дату', true); }
+  tkMsg('vt-msg', 'Загружаю…');
+  const { data: v, error: e0 } = await window.sb.from('vehicles').select('temp_files').eq('id', vid).single();
+  if (e0) return tkMsg('vt-msg', 'Ошибка: ' + e0.message, true);
+  const logger = document.getElementById('vt-logger')?.value || '';
+  const list = [...(v.temp_files || [])]; let fail = '';
+  for (const f of files) { try { list.push(await tkUploadFile(`vehicles/${vid}/temp`, f, { date_from: a, date_to: b, logger })); } catch (e) { fail = e.message; break; } }
+  const { error } = await window.sb.from('vehicles').update({ temp_files: list }).eq('id', vid);
+  if (error || fail) return tkMsg('vt-msg', 'Ошибка: ' + (fail || error.message), true);
+  openVehicleCard(vid);
+}
+async function vehTempDel(vid, path) {
+  if (!confirm('Убрать эту запись температуры из карточки ТС?')) return;
+  const { data: v } = await window.sb.from('vehicles').select('temp_files').eq('id', vid).single();
+  const { error } = await window.sb.from('vehicles').update({ temp_files: ((v && v.temp_files) || []).filter(f => f.path !== path) }).eq('id', vid);
+  if (error) tkMsg('vt-msg', 'Ошибка: ' + error.message, true); else openVehicleCard(vid);
 }
 
 /* ─────────────────────────── ДЕТАЛИ ЗАПИСИ Ф-ТК-01 ─────────────────────────── */
@@ -4926,18 +4993,6 @@ function renderTlogDetail(l) {
 
   const hasDeviation = l.deviation;
   const v = l.vehicles || {};
-  const limits = regimeLimits(l.cargo_regime);
-
-  const tempRow = (label, val, limitArr) => {
-    const bad = isOutOfRange(val, limitArr[0], limitArr[1]);
-    return `<div class="info-row">
-      <span class="info-key">${label}</span>
-      <span class="info-val" style="color:${bad ? '#D93A3F' : '#0B1030'};font-weight:${bad ? '700' : '600'}">
-        ${val != null ? val + '°C' : '—'}${bad ? ' ⚠' : ''}
-      </span>
-    </div>`;
-  };
-
   bodyEl.innerHTML = `
     ${hasDeviation ? `
       <div class="alerts" style="padding-top:14px">
@@ -4975,18 +5030,23 @@ function renderTlogDetail(l) {
         <span class="info-key">Груз</span>
         <span class="info-val">${esc(l.cargo_type || '—')}</span>
       </div>
-      <div class="info-row">
-        <span class="info-key">ID логгера</span>
-        <span class="info-val" style="font-family:monospace">${esc(l.logger_id || '—')}</span>
-      </div>
     </div>
 
+    ${tkRows(l).map(r => `<div class="info-block" style="margin:0 16px 12px">
+      <div class="info-block-title">Температура · ${esc(r.regime || 'режим не указан')}</div>
+      <div class="info-row"><span class="info-key">ID логгера</span><span class="info-val" style="font-family:monospace">${esc(r.logger_id || '—')}</span></div>
+      ${TK_TEMPS.map(([k, label]) => `<div class="info-row"><span class="info-key">${label}</span>
+        <span class="info-val" style="color:${tkBad(r, k) ? '#D93A3F' : '#0B1030'}">${r[k] != null ? r[k] + '°C' : '—'}${tkBad(r, k) ? ' ⚠' : ''}</span></div>`).join('')}
+    </div>`).join('')}
+
     <div class="info-block" style="margin:0 16px 12px">
-      <div class="info-block-title">Показания температуры</div>
-      ${tempRow('При отправлении', l.departure_temp, limits.min)}
-      ${tempRow('При прибытии',   l.arrival_temp,   limits.max)}
-      ${tempRow('Максимум',       l.max_temp,        limits.max)}
-      ${tempRow('Минимум',        l.min_temp,         limits.min)}
+      <div class="info-block-title">Файлы с записью температуры</div>
+      ${(l.files || []).map((f, i) => tkFileRow(f, i, canEdit() ? `tlogFileDel(${gdpQ(l.id)}, ${gdpQ(f.path)})` : '')).join('') || '<div style="font-size:13px;color:#94A3B8;padding:10px 16px">Файлов пока нет</div>'}
+      ${canEdit() ? `<div style="padding:10px 16px 14px;font-size:13px">
+        ${tkRows(l).length > 1 ? `<label style="display:block;margin-bottom:10px">Для какого режима<br><select class="form-select" id="tf-regime">${tkRows(l).map(r => `<option>${esc(r.regime)}</option>`).join('')}</select></label>` : `<input type="hidden" id="tf-regime" value="${esc(tkRows(l)[0].regime || '')}">`}
+        <label class="btn-secondary" style="display:inline-flex;align-items:center;font-size:13px;cursor:pointer">+ Загрузить файл
+          <input type="file" multiple accept="${TK_FILE_ACCEPT}" style="display:none" onchange="tlogFileAdd(${gdpQ(l.id)}, this)"></label>
+        <div id="tf-msg" role="status" style="margin-top:8px;color:#64748B">PDF, Excel, CSV или фото</div></div>` : ''}
     </div>
 
     <div class="info-block" style="margin:0 16px 12px">
@@ -5069,7 +5129,10 @@ function renderTlogForm(log, vehicles, staff) {
   if (!bodyEl) return;
 
   const v = log || {};
-  const preVehicle = TK.filterVehicle || v.vehicle_id || '';
+  const preVehicle = v.vehicle_id || TK.filterVehicle || '';
+  TK.formFiles = {}; TK.formRows = {}; TK.formLogId = v.id || ''; TK.autoDev = false;
+  if (v.id) tkRows(v).forEach(r => { tkParseRegimes(r.regime).forEach(k => { TK.formRows[k] = { ...r, regime: k }; }); });
+  else tkPrefillFromVehicle(vehicles.find(x => x.id == preVehicle));
   const deviationChecked = v.deviation ? 'checked' : '';
 
   bodyEl.innerHTML = `
@@ -5085,7 +5148,7 @@ function renderTlogForm(log, vehicles, staff) {
 
         <div class="form-group">
           <label class="form-label">Транспортное средство *</label>
-          <select class="form-select" id="f-vehicle-id" required>
+          <select class="form-select" id="f-vehicle-id" required onchange="tkVehicleChanged(this.value)">
             <option value="">— выберите ТС —</option>
             ${vehicles.map(vh => `
               <option value="${vh.id}" ${vh.id == preVehicle ? 'selected' : ''}>
@@ -5108,12 +5171,8 @@ function renderTlogForm(log, vehicles, staff) {
         </div>
 
         <div class="form-group">
-          <label class="form-label">Режим хранения груза *</label>
-          <select class="form-select" id="f-cargo-regime" required onchange="tkUpdateLimits()">
-            <option value="+2/+8°C" ${v.cargo_regime === '+2/+8°C' ? 'selected' : ''}>+2/+8°C (термолабильные ЛС)</option>
-            <option value="+8/+15°C" ${v.cargo_regime === '+8/+15°C' ? 'selected' : ''}>+8/+15°C (прохладное место)</option>
-            <option value="+15/+25°C" ${v.cargo_regime === '+15/+25°C' ? 'selected' : ''}>+15/+25°C (комнатная температура)</option>
-          </select>
+          <div class="form-label">Режим температуры при перевозке * (можно несколько)</div>
+          <div id="tk-regime-box"></div>
         </div>
 
         <div class="form-group">
@@ -5122,68 +5181,17 @@ function renderTlogForm(log, vehicles, staff) {
             placeholder="Лекарственные препараты" value="${esc(v.cargo_type || '')}">
         </div>
 
-        <div class="form-group">
-          <label class="form-label">ID температурного логгера</label>
-          <input type="text" class="form-input" id="f-logger-id"
-            placeholder="LOG-001" value="${esc(v.logger_id || '')}">
-        </div>
       </div>
 
+      <div id="tk-regime-rows"></div>
+
       <div class="form-section">
-        <div class="form-section-title">Показания температуры</div>
-
-        <div id="tk-limit-hint" style="margin-bottom:12px;padding:10px 13px;
-          border-radius:11px;background:#E8EEFF;border:1px solid #D5DEFA;
-          font-size:12px;color:#2F55E4;font-weight:600">
-          Допуск: +2°C … +8°C
-        </div>
-
-        <div class="form-row-2">
-          <div class="form-group">
-            <label class="form-label">При отправлении °C *</label>
-            <input type="number" class="form-input" id="f-departure-temp"
-              step="0.1" placeholder="4.5"
-              value="${v.departure_temp ?? ''}"
-              oninput="tkCheckTemp(this,'f-departure-temp')" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label">При прибытии °C *</label>
-            <input type="number" class="form-input" id="f-arrival-temp"
-              step="0.1" placeholder="5.2"
-              value="${v.arrival_temp ?? ''}"
-              oninput="tkCheckTemp(this,'f-arrival-temp')" required>
-          </div>
-        </div>
-
-        <div class="form-row-2">
-          <div class="form-group">
-            <label class="form-label">Максимум °C</label>
-            <input type="number" class="form-input" id="f-max-temp"
-              step="0.1" placeholder="6.1"
-              value="${v.max_temp ?? ''}"
-              oninput="tkCheckTemp(this,'f-max-temp')">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Минимум °C</label>
-            <input type="number" class="form-input" id="f-min-temp"
-              step="0.1" placeholder="2.8"
-              value="${v.min_temp ?? ''}"
-              oninput="tkCheckTemp(this,'f-min-temp')">
-          </div>
-        </div>
-
-        <!-- Флаг отклонения -->
-        <div style="display:flex;align-items:center;gap:10px;
-          padding:14px 15px;background:#FEF2F2;border:1.5px solid #FCA5A5;
-          border-radius:13px;margin-bottom:14px" id="tk-deviation-block"
-          style="display:none">
-          <input type="checkbox" id="f-deviation" ${deviationChecked}
-            style="width:18px;height:18px;accent-color:#D93A3F"
-            onchange="tkToggleDeviation()">
-          <label for="f-deviation" style="font-size:13px;font-weight:600;color:#B32D31;cursor:pointer">
-            Зафиксировать отклонение температурного режима
-          </label>
-        </div>
+        <label style="display:flex;align-items:center;gap:10px;padding:14px 15px;background:#FEF2F2;border:1.5px solid #FCA5A5;
+          border-radius:13px;font-size:13px;font-weight:600;color:#B32D31;cursor:pointer">
+          <input type="checkbox" id="f-deviation" ${deviationChecked} style="width:18px;height:18px;accent-color:#D93A3F;flex-shrink:0"
+            onchange="TK.autoDev=false;tkToggleDeviation()">
+          Зафиксировать отклонение температурного режима
+        </label>
       </div>
 
       <!-- Секция отклонения (скрыта до постановки флага) -->
@@ -5222,8 +5230,7 @@ function renderTlogForm(log, vehicles, staff) {
           <select class="form-select" id="f-responsible-id" required>
             <option value="">— выберите —</option>
             ${staff.map(s => `
-              <option value="${s.id}" ${s.id == v.responsible_id ? 'selected' : ''}
-                ${s.id == window.__gdpStaffId ? 'selected' : ''}>
+              <option value="${s.id}" ${s.id == (v.responsible_id || window.__gdpStaffId) ? 'selected' : ''}>
                 ${esc(s.full_name)} · ${esc(s.position)}
               </option>`).join('')}
           </select>
@@ -5238,55 +5245,78 @@ function renderTlogForm(log, vehicles, staff) {
     </div>
 
     <!-- Скрытый id для редактирования -->
-    <input type="hidden" id="f-log-id" value="${esc(v.id || '')}">`;
+    <input type="hidden" id="f-log-id" value="${esc(v.id || '')}">
+    <div id="tlog-form-msg" role="alert" style="padding:0 16px 12px;font-size:13px"></div>`;
 
-  // Обновить лимиты и проверить поля
+  tkRenderRegimes();
+}
+
+/** Режимы выбранной машины подставляются в новый рейс */
+function tkPrefillFromVehicle(vh) {
+  TK.formRows = {};
+  tkParseRegimes(vh && vh.cargo_regime).forEach(r => {
+    TK.formRows[r] = { regime: r, logger_id: r === '+15/+25°C' ? (vh.loggers || []).filter(l => l.is_active).map(l => l.logger_code).join(', ') : '' };
+  });
+}
+function tkVehicleChanged(id) {
+  const touched = Object.values(TK.formRows).some(r => TK_TEMPS.some(([k]) => r[k] != null && r[k] !== '')) || Object.values(TK.formFiles).some(f => f.length);
+  if (TK.formLogId || touched) return;
+  tkPrefillFromVehicle(TK.vehicles.find(x => x.id == id));
+  tkRenderRegimes();
+}
+function tkToggleRegime(r, on) {
+  if (on) TK.formRows[r] = TK.formRows[r] || { regime: r };
+  else {
+    const x = TK.formRows[r] || {};
+    const filled = TK_TEMPS.some(([k]) => x[k] != null && x[k] !== '') || (TK.formFiles[r] || []).length;
+    if (filled && !confirm('Убрать режим ' + r + ' вместе с введёнными показаниями?')) { tkRenderRegimes(); return; }
+    delete TK.formRows[r]; delete TK.formFiles[r];
+  }
+  tkRenderRegimes();
+}
+function tkRenderRegimes() {
+  const box = document.getElementById('tk-regime-box'), rows = document.getElementById('tk-regime-rows');
+  if (!box || !rows) return;
+  const sel = TK_REGIMES.filter(r => TK.formRows[r]);
+  box.innerHTML = TK_REGIMES.map(r => `<label style="display:flex;gap:10px;align-items:center;padding:9px 0;font-size:14px;cursor:pointer">
+    <input type="checkbox" value="${r}" ${TK.formRows[r] ? 'checked' : ''} style="width:20px;height:20px" onchange="tkToggleRegime(this.value, this.checked)"> ${r}</label>`).join('');
+  rows.innerHTML = sel.map(r => {
+    const x = TK.formRows[r], i = TK_REGIMES.indexOf(r), files = TK.formFiles[r] || [];
+    const inp = (k, label, req) => `<div class="form-group"><label class="form-label" for="f-${k}-${i}">${label} °C${req ? ' *' : ''}</label>
+      <input type="number" step="0.1" class="form-input" id="f-${k}-${i}" value="${x[k] ?? ''}" oninput="tkSetTemp(this, ${i}, '${k}')"></div>`;
+    return `<div class="form-section"><div class="form-section-title">Температура · ${r}</div>
+      <div class="form-group"><label class="form-label" for="f-logger-${i}">ID логгера</label>
+        <input type="text" class="form-input" id="f-logger-${i}" value="${esc(x.logger_id || '')}" oninput="TK.formRows[TK_REGIMES[${i}]].logger_id = this.value"></div>
+      <div class="form-row-2">${inp('departure_temp', 'При отправлении', 1)}${inp('arrival_temp', 'При прибытии', 1)}</div>
+      <div class="form-row-2">${inp('max_temp', 'Максимум')}${inp('min_temp', 'Минимум')}</div>
+      <label class="btn-secondary" style="display:inline-flex;align-items:center;font-size:13px;cursor:pointer">📈 Файл с записью температуры
+        <input type="file" multiple accept="${TK_FILE_ACCEPT}" style="display:none" onchange="tkPickFiles(${i}, this)"></label>
+      <div style="font-size:12px;color:#64748B;margin-top:6px;overflow-wrap:anywhere">${files.length ? 'Будут загружены: ' + files.map(f => esc(f.name)).join(', ') : 'PDF, Excel, CSV или фото'}</div>
+    </div>`;
+  }).join('');
   tkUpdateLimits();
 }
-
-/** Обновить подсказку с допустимым диапазоном */
-function tkUpdateLimits() {
-  const regime = document.getElementById('f-cargo-regime')?.value || '';
-  const hintEl = document.getElementById('tk-limit-hint');
-  if (!hintEl) return;
-
-  const limits = regimeLimits(regime);
-  if (limits.min[0] === -Infinity) {
-    hintEl.textContent = 'Допуск: —';
-  } else {
-    hintEl.textContent = `Допуск: +${limits.min[0]}°C … +${limits.min[1]}°C`;
-  }
-
-  // Перепроверить поля
-  ['f-departure-temp','f-arrival-temp','f-max-temp','f-min-temp'].forEach(id => {
-    const inp = document.getElementById(id);
-    if (inp) tkCheckTemp(inp, id);
-  });
+function tkPickFiles(i, input) {
+  const r = TK_REGIMES[i];
+  TK.formFiles[r] = [...(TK.formFiles[r] || []), ...input.files];
+  tkRenderRegimes();
 }
+function tkSetTemp(inp, i, k) { TK.formRows[TK_REGIMES[i]][k] = inp.value; tkUpdateLimits(); }
 
-/** Проверка поля температуры, подсветка нарушения */
-function tkCheckTemp(inp, fieldId) {
-  const regime = document.getElementById('f-cargo-regime')?.value || '';
-  const limits = regimeLimits(regime);
-  const bad = isOutOfRange(inp.value, limits.min[0], limits.min[1]);
-
-  inp.classList.toggle('warn', bad);
-
-  // Показать/скрыть блок отклонения
-  const anyBad = ['f-departure-temp','f-arrival-temp','f-max-temp','f-min-temp'].some(id => {
-    const el = document.getElementById(id);
-    return el && el.classList.contains('warn');
+/** Проверить каждое показание по норме своего режима */
+function tkUpdateLimits() {
+  let anyBad = false;
+  TK_REGIMES.forEach((r, i) => {
+    if (!TK.formRows[r]) return;
+    TK_TEMPS.forEach(([k]) => {
+      const bad = tkBad(TK.formRows[r], k); anyBad = anyBad || bad;
+      document.getElementById(`f-${k}-${i}`)?.classList.toggle('warn', bad);
+    });
   });
-
-  const devBlock = document.getElementById('tk-deviation-block');
-  if (devBlock) devBlock.style.display = anyBad ? '' : 'none';
-
-  // Автопостановка флага если отклонение
-  if (anyBad) {
-    const cb = document.getElementById('f-deviation');
-    if (cb) cb.checked = true;
-    tkToggleDeviation();
-  }
+  const cb = document.getElementById('f-deviation');
+  if (cb && anyBad && !cb.checked) { cb.checked = true; TK.autoDev = true; }
+  else if (cb && !anyBad && TK.autoDev) { cb.checked = false; TK.autoDev = false; }
+  tkToggleDeviation();
 }
 
 function tkToggleDeviation() {
@@ -5297,88 +5327,73 @@ function tkToggleDeviation() {
 
 /** Сохранить запись Ф-ТК-01 */
 async function saveTlogForm() {
-  const logId     = document.getElementById('f-log-id')?.value;
-  const vehicleId = document.getElementById('f-vehicle-id')?.value;
-  const tripDate  = document.getElementById('f-trip-date')?.value;
-  const routeFrom = document.getElementById('f-route-from')?.value?.trim();
-  const routeTo   = document.getElementById('f-route-to')?.value?.trim();
-  const regime    = document.getElementById('f-cargo-regime')?.value;
-  const cargoType = document.getElementById('f-cargo-type')?.value?.trim();
-  const loggerId  = document.getElementById('f-logger-id')?.value?.trim();
-  const depTemp   = document.getElementById('f-departure-temp')?.value;
-  const arrTemp   = document.getElementById('f-arrival-temp')?.value;
-  const maxTemp   = document.getElementById('f-max-temp')?.value;
-  const minTemp   = document.getElementById('f-min-temp')?.value;
+  const g = id => (document.getElementById(id)?.value || '').trim();
+  const fail = m => { tkMsg('tlog-form-msg', m, true); document.getElementById('tlog-form-msg')?.scrollIntoView({ block: 'center' }); };
+  const num = x => x === '' || x == null ? null : parseFloat(x);
+  const sel = TK_REGIMES.filter(r => TK.formRows[r]);
+  const rows = sel.map(r => { const x = TK.formRows[r]; return { regime: r, logger_id: (x.logger_id || '').trim() || null,
+    departure_temp: num(x.departure_temp), arrival_temp: num(x.arrival_temp), max_temp: num(x.max_temp), min_temp: num(x.min_temp) }; });
   const hasDeviation = document.getElementById('f-deviation')?.checked || false;
-  const devReason = document.getElementById('f-deviation-reason')?.value;
-  const corrAction= document.getElementById('f-corrective-action')?.value?.trim();
-  const respId    = document.getElementById('f-responsible-id')?.value;
-  const notes     = document.getElementById('f-notes')?.value?.trim();
+  const devReason = g('f-deviation-reason');
 
-  // Валидация
-  if (!vehicleId) { alert('Выберите транспортное средство'); return; }
-  if (!tripDate)  { alert('Укажите дату рейса'); return; }
-  if (!routeFrom) { alert('Укажите пункт отправления'); return; }
-  if (!routeTo)   { alert('Укажите пункт назначения'); return; }
-  if (!depTemp)   { alert('Укажите температуру при отправлении'); return; }
-  if (!arrTemp)   { alert('Укажите температуру при прибытии'); return; }
-  if (!respId)    { alert('Выберите ответственного'); return; }
-  if (hasDeviation && !devReason) { alert('Укажите причину отклонения'); return; }
+  if (!g('f-vehicle-id')) return fail('Выберите транспортное средство');
+  if (!g('f-trip-date'))  return fail('Укажите дату рейса');
+  if (!g('f-route-from')) return fail('Укажите пункт отправления');
+  if (!g('f-route-to'))   return fail('Укажите пункт назначения');
+  if (!rows.length)       return fail('Выберите хотя бы один режим температуры');
+  for (const r of rows) {
+    if (r.departure_temp == null) return fail(`${r.regime}: укажите температуру при отправлении`);
+    if (r.arrival_temp == null)   return fail(`${r.regime}: укажите температуру при прибытии`);
+  }
+  if (!g('f-responsible-id')) return fail('Выберите ответственного');
+  if (hasDeviation && !devReason) return fail('Укажите причину отклонения');
+  tkMsg('tlog-form-msg', '');
 
   const btn = document.querySelector('#tlog-form-footer .btn-primary');
+  const btnText = 'Сохранить и распечатать';
   if (btn) { btn.disabled = true; btn.textContent = 'Сохранение…'; }
 
+  const one = rows.length === 1 ? rows[0] : {};
   const payload = {
-    vehicle_id:         vehicleId,
-    trip_date:          tripDate,
-    route_from:         routeFrom,
-    route_to:           routeTo,
-    cargo_regime:       regime,
-    cargo_type:         cargoType || null,
-    logger_id:          loggerId || null,
-    departure_temp:     depTemp   ? parseFloat(depTemp)  : null,
-    arrival_temp:       arrTemp   ? parseFloat(arrTemp)  : null,
-    max_temp:           maxTemp   ? parseFloat(maxTemp)  : null,
-    min_temp:           minTemp   ? parseFloat(minTemp)  : null,
-    deviation:          hasDeviation,
-    deviation_reason:   hasDeviation ? devReason : null,
-    corrective_action:  hasDeviation ? corrAction : null,
-    responsible_id:     respId,
-    status:             hasDeviation ? 'open' : 'closed',
-    notes:              notes || null,
-    org_id:             window.__gdpOrgId,
-    created_by:         window.__gdpStaffId,
+    vehicle_id: g('f-vehicle-id'), trip_date: g('f-trip-date'), route_from: g('f-route-from'), route_to: g('f-route-to'),
+    cargo_regime: sel.join(', '), regimes: rows, cargo_type: g('f-cargo-type') || null,
+    logger_id: rows.map(r => r.logger_id).filter(Boolean).join(', ') || null,
+    departure_temp: one.departure_temp ?? null, arrival_temp: one.arrival_temp ?? null, max_temp: one.max_temp ?? null, min_temp: one.min_temp ?? null,
+    deviation: hasDeviation, deviation_reason: hasDeviation ? devReason : null, corrective_action: hasDeviation ? g('f-corrective-action') : null,
+    responsible_id: g('f-responsible-id'), status: hasDeviation ? 'open' : 'closed', notes: g('f-notes') || null, org_id: window.__gdpOrgId,
   };
 
   try {
-    let result;
-    if (logId) {
-      const { data, error } = await window.sb
-        .from('transport_logs')
-        .update(payload)
-        .eq('id', logId)
-        .select()
-        .single();
+    let id = TK.formLogId;
+    if (id) {
+      const { error } = await window.sb.from('transport_logs').update(payload).eq('id', id);
       if (error) throw error;
-      result = data;
     } else {
-      const { data, error } = await window.sb
-        .from('transport_logs')
-        .insert(payload)
-        .select()
-        .single();
+      const { data, error } = await window.sb.from('transport_logs').insert({ ...payload, created_by: window.__gdpStaffId }).select('id').single();
       if (error) throw error;
-      result = data;
+      id = TK.formLogId = data.id;   // повторное сохранение не создаст вторую запись
     }
-
-    TK.currentLog = result;
-    // Перейти к печати
+    if (Object.values(TK.formFiles).some(f => f.length)) {
+      if (btn) btn.textContent = 'Загрузка файлов…';
+      const { data: cur, error: e0 } = await window.sb.from('transport_logs').select('files').eq('id', id).single();
+      if (e0) throw e0;
+      const list = [...(cur.files || [])]; let err = null;
+      for (const r of sel) while (!err && (TK.formFiles[r] || []).length) {
+        try { list.push(await tkUploadFile('transport/' + id, TK.formFiles[r][0], { regime: r })); TK.formFiles[r].shift(); } catch (e) { err = e; }
+      }
+      const { error: e1 } = await window.sb.from('transport_logs').update({ files: list }).eq('id', id);
+      if (e1) throw e1;
+      if (err) { tkRenderRegimes(); throw new Error('запись рейса сохранена, но не загрузился ' + err.message); }
+    }
+    TK.logs = [];
+    TK.currentLog = await fetchTransportLog(id);
+    renderTlogDetail(TK.currentLog);
     openTlogPrint();
-
   } catch (err) {
     console.error('[TK] saveTlogForm:', err);
-    alert('Ошибка сохранения: ' + err.message);
-    if (btn) { btn.disabled = false; btn.textContent = 'Сохранить'; }
+    fail('Ошибка: ' + err.message);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = btnText; }
   }
 }
 
@@ -5399,14 +5414,6 @@ function openTlogPrint() {
 function renderTlogPrintHtml(l) {
   const v = l.vehicles || {};
   const hasDeviation = l.deviation;
-  const limits = regimeLimits(l.cargo_regime);
-
-  const tempCell = (val, limitArr) => {
-    if (val == null) return '—';
-    const bad = isOutOfRange(val, limitArr[0], limitArr[1]);
-    return `<span style="font-weight:700;color:${bad ? '#D97706' : '#14703A'}">${val}°C${bad ? ' ⚠' : ''}</span>`;
-  };
-
   return `
     <div class="print-wrap">
       <div class="print-sheet">
@@ -5442,33 +5449,12 @@ function renderTlogPrintHtml(l) {
               <td>—</td>
             </tr>
             <tr><td>Маршрут</td><td>${esc(l.route_from)} → ${esc(l.route_to)}</td><td>—</td></tr>
-            <tr>
-              <td>Режим хранения</td>
-              <td style="font-weight:700;color:#2F55E4">${esc(l.cargo_regime || '—')}</td>
-              <td>${limits.min[0] !== -Infinity ? `+${limits.min[0]}…+${limits.min[1]}°C` : '—'}</td>
-            </tr>
             <tr><td>Вид груза</td><td>${esc(l.cargo_type || '—')}</td><td>—</td></tr>
-            <tr><td>ID логгера</td><td style="font-family:monospace">${esc(l.logger_id || '—')}</td><td>—</td></tr>
-            <tr>
-              <td>Температура при отправлении</td>
-              <td>${tempCell(l.departure_temp, limits.min)}</td>
-              <td>${limits.min[0] !== -Infinity ? `+${limits.min[0]}…+${limits.min[1]}°C` : '—'}</td>
-            </tr>
-            <tr>
-              <td>Температура при прибытии</td>
-              <td>${tempCell(l.arrival_temp, limits.max)}</td>
-              <td>${limits.max[0] !== -Infinity ? `+${limits.max[0]}…+${limits.max[1]}°C` : '—'}</td>
-            </tr>
-            <tr>
-              <td>Максимальная температура</td>
-              <td>${tempCell(l.max_temp, limits.max)}</td>
-              <td>${limits.max[0] !== -Infinity ? `+${limits.max[0]}…+${limits.max[1]}°C` : '—'}</td>
-            </tr>
-            <tr>
-              <td>Минимальная температура</td>
-              <td>${tempCell(l.min_temp, limits.min)}</td>
-              <td>${limits.min[0] !== -Infinity ? `+${limits.min[0]}…+${limits.min[1]}°C` : '—'}</td>
-            </tr>
+            ${tkRows(l).map(r => { const [a, b] = regimeLimits(r.regime).min; const lim = a === -Infinity ? '—' : `+${a}…+${b}°C`;
+              return `<tr><td style="font-weight:700">Режим</td><td style="font-weight:700;color:#2F55E4">${esc(r.regime || '—')}</td><td>${lim}</td></tr>
+              <tr><td>ID логгера</td><td style="font-family:monospace">${esc(r.logger_id || '—')}</td><td>—</td></tr>` +
+              TK_TEMPS.map(([k, label]) => `<tr><td>${label}</td><td style="font-weight:700;color:${tkBad(r, k) ? '#D97706' : '#14703A'}">${r[k] != null ? r[k] + '°C' + (tkBad(r, k) ? ' ⚠' : '') : '—'}</td><td>${lim}</td></tr>`).join(''); }).join('')}
+            ${(l.files || []).length ? `<tr><td>Запись логгера (файлы)</td><td colspan="2">${l.files.map(f => esc(f.name)).join('<br>')}</td></tr>` : ''}
             ${hasDeviation ? `
             <tr style="background:#FFF7ED">
               <td style="color:#92400E;font-weight:700">Отклонение</td>
@@ -6045,7 +6031,6 @@ if (typeof window !== 'undefined') {
   window.openCleaningForm   = openCleaningForm;
   window.saveCleaningForm   = saveCleaningForm;
   window.tkSetFilter        = tkSetFilter;
-  window.tkCheckTemp        = tkCheckTemp;
   window.tkUpdateLimits     = tkUpdateLimits;
   window.tkToggleDeviation  = tkToggleDeviation;
   window.applyTransport     = applyTransport;
@@ -6133,7 +6118,7 @@ async function fetchContractors(type = null) {
       id, type, status, name, short_name, inn, legal_address,
       contact_person, contact_phone, contact_email,
       license_number, license_expiry, gdp_cert, gdp_cert_expiry,
-      activity_type, notes, approved_at, approved_by,
+      activity_type, notes, approved_at, approved_by, region, district,
       contractor_evals(id, eval_date, result, score, evaluator_id,
         staff:evaluator_id(full_name))
     `)
@@ -6310,7 +6295,8 @@ function renderContractorList(list) {
     filtered = filtered.filter(c =>
       (c.name || '').toLowerCase().includes(q) ||
       (c.short_name || '').toLowerCase().includes(q) ||
-      (c.inn || '').includes(q)
+      (c.inn || '').includes(q) ||
+      ((c.region || '') + ' ' + (c.district || '')).toLowerCase().includes(q)
     );
   }
 
@@ -6320,7 +6306,8 @@ function renderContractorList(list) {
     return;
   }
 
-  el.innerHTML = `<div style="padding:14px 16px 0">` +
+  filtered = [...filtered].sort(cnByName);
+  el.innerHTML = `<div style="padding:14px 16px 0"><div style="font-size:12px;color:#64748B;margin-bottom:10px">Найдено: ${filtered.length}</div>` +
     filtered.map(c => cnRowHtml(c)).join('') +
     `</div>`;
 }
@@ -6354,8 +6341,9 @@ function cnRowHtml(c) {
           ${statusInfo.icon} ${statusInfo.label}
         </span>
       </div>
-      <div class="doc-title" style="margin-top:7px">${esc(c.name)}</div>
-      ${c.short_name ? `<div style="font-size:12px;color:#94A3B8;margin-top:2px">${esc(c.short_name)}</div>` : ''}
+      <div class="doc-title" style="margin-top:7px">${esc(c.short_name || c.name)}</div>
+      ${c.short_name ? `<div style="font-size:12px;color:#64748B;margin-top:2px">${esc(c.name)}</div>` : ''}
+      ${c.region ? `<div style="font-size:12px;color:#64748B;margin-top:4px">📍 ${esc(cnPlace(c))}</div>` : ''}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
         <div style="font-size:11px;color:#64748B">
           ${c.inn ? `ИНН ${esc(c.inn)}` : ''}
@@ -6375,7 +6363,7 @@ function cnStatusInfo(status) {
     conditional: { label: 'Условно',     icon: '⚡', color: '#92400E', bg: '#FEF3C7' },
     suspended:   { label: 'Приостановлен', icon: '⏸', color: '#0F2698', bg: '#E8EEFF' },
     rejected:    { label: 'Отклонён',    icon: '✗', color: '#B32D31', bg: '#FEE2E2' },
-  }[status] || { label: status || '—', icon: '', color: '#64748B', bg: '#F1F5F9' };
+  }[status] || { label: status || 'Статус не указан', icon: '', color: '#64748B', bg: '#F1F5F9' };
 }
 
 function cnTypeLabel(type) {
@@ -6404,6 +6392,8 @@ function cnSetStatusFilter(el, status) {
 /* ─────────────────────────── КАРТОЧКА КОНТРАГЕНТА ─────────────────────────── */
 
 async function openContractorCard(id) {
+  const from = document.querySelector('.screen.active')?.id;
+  if (['contractor-list', 'contractors-hub', 'cn-map'].includes(from)) CN.backTo = from;
   showScreen('contractor-card');
   CN.current = null;
 
@@ -6456,11 +6446,8 @@ function renderContractorCard(c) {
             c.type === 'customer' ? iconCustomerLg() : iconOutsourcerLg()}
         </div>
         <div style="flex:1;min-width:0">
-          <div style="font-size:17px;font-weight:800;color:#0B1030;
-            overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-            ${esc(c.name)}
-          </div>
-          ${c.short_name ? `<div style="font-size:12px;color:#94A3B8;margin-top:2px">${esc(c.short_name)}</div>` : ''}
+          <div style="font-size:17px;font-weight:800;color:#0B1030;overflow-wrap:anywhere">${esc(c.short_name || c.name)}</div>
+          ${c.short_name ? `<div style="font-size:12px;color:#64748B;margin-top:2px">${esc(c.name)}</div>` : ''}
           <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
             <span style="font-size:11px;font-weight:600;color:${typeColor};
               background:${typeColor}18;padding:2px 8px;border-radius:6px">${typeLabel}</span>
@@ -6492,6 +6479,8 @@ function renderContractorCard(c) {
       <div class="info-block-title">Реквизиты</div>
       <div class="info-row"><span class="info-key">ИНН</span>
         <span class="info-val" style="font-family:monospace">${esc(c.inn || '—')}</span></div>
+      <div class="info-row"><span class="info-key">Регион</span>
+        <span class="info-val">${c.region ? `<span style="color:#2F55E4;cursor:pointer" onclick="openClientMap(${gdpQ(c.region)}, ${gdpQ(c.district)})">📍 ${esc(cnPlace(c))}</span>` : '—'}</span></div>
       <div class="info-row"><span class="info-key">Юр. адрес</span>
         <span class="info-val">${esc(c.legal_address || '—')}</span></div>
       <div class="info-row"><span class="info-key">Вид деятельности</span>
@@ -6504,7 +6493,7 @@ function renderContractorCard(c) {
       <div class="info-row"><span class="info-key">ФИО</span>
         <span class="info-val">${esc(c.contact_person || '—')}</span></div>
       <div class="info-row"><span class="info-key">Телефон</span>
-        <span class="info-val">${c.contact_phone
+        <span class="info-val">${c.contact_phone && (c.contact_phone.replace(/\D/g, '').length > 13 || /[а-яa-z;]/i.test(c.contact_phone)) ? esc(c.contact_phone) : c.contact_phone
           ? `<a href="tel:${esc(c.contact_phone)}" style="color:#2F55E4">${esc(c.contact_phone)}</a>`
           : '—'}</span></div>
       <div class="info-row"><span class="info-key">Email</span>
@@ -6673,6 +6662,7 @@ function renderContractorForm(c, defaultType) {
         <div class="form-group">
           <label class="form-label">Статус *</label>
           <select class="form-select" id="ff-status" required>
+            <option value="" ${!v.status ? 'selected' : ''}>Статус не указан</option>
             <option value="approved"    ${v.status === 'approved'    ? 'selected' : ''}>✓ Одобрен</option>
             <option value="conditional" ${v.status === 'conditional' ? 'selected' : ''}>⚡ Условно одобрен</option>
             <option value="suspended"   ${v.status === 'suspended'   ? 'selected' : ''}>⏸ Приостановлен</option>
@@ -6718,6 +6708,15 @@ function renderContractorForm(c, defaultType) {
           <label class="form-label">Юридический адрес</label>
           <textarea class="form-textarea" id="ff-address" rows="2"
             placeholder="г. Ташкент, ул. …">${esc(v.legal_address || '')}</textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="ff-region">Область (для карты)</label>
+          <select class="form-select" id="ff-region" onchange="cnFillDistricts('')"><option value="${esc(v.region || '')}">${esc(v.region || '— не указана —')}</option></select>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="ff-district">Район / город</label>
+          <select class="form-select" id="ff-district"><option value="${esc(v.district || '')}">${esc(v.district || '— не указан —')}</option></select>
         </div>
       </div>
 
@@ -6785,6 +6784,7 @@ function renderContractorForm(c, defaultType) {
     </div>
 
     <input type="hidden" id="ff-id" value="${esc(v.id || '')}">`;
+  cnFillRegions(v.region || '', v.district || '');
 }
 
 async function saveContractorForm() {
@@ -6811,7 +6811,9 @@ async function saveContractorForm() {
   if (btn) { btn.disabled = true; btn.textContent = 'Сохранение…'; }
 
   const payload = {
-    type, status, name,
+    type, status: status || null, name,
+    region:          document.getElementById('ff-region')?.value || null,
+    district:        document.getElementById('ff-district')?.value || null,
     short_name:      shortName || null,
     activity_type:   activity || null,
     inn:             inn || null,
@@ -7562,8 +7564,12 @@ function getContractorsScreensHtml() {
       </button>
     </div>
 
+    <button class="btn-primary" onclick="openClientMap()" style="width:100%;font-size:14px;margin-bottom:10px">🗺 Карта клиентов</button>
+    ${canEditCn() ? `<label class="btn-secondary" style="display:flex;align-items:center;justify-content:center;width:100%;box-sizing:border-box;font-size:13px;margin-bottom:10px;cursor:pointer">📥 Загрузить реестр клиентов из Excel
+      <input type="file" accept=".xlsx" style="display:none" onchange="cnImportPick(this)"></label>
+    <div id="cn-import" role="status"></div>` : ''}
     ${canEditCn() ? `
-      <button class="btn-primary" onclick="openContractorForm(null)"
+      <button class="btn-secondary" onclick="openContractorForm(null)"
         style="width:100%;font-size:13px">
         + Добавить контрагента
       </button>` : ''}
@@ -7576,6 +7582,23 @@ function getContractorsScreensHtml() {
     </div>
     <div id="cn-recent-list"></div>
   </div>
+</div>
+
+<!-- ═══════════════════ КАРТА КЛИЕНТОВ ═══════════════════ -->
+<div id="cn-map" class="screen">
+  <div class="hdr-simple">
+    <div class="back-btn" onclick="cmBack()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white"
+        stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+    </div>
+    <div>
+      <div class="hdr-simple-title" id="cm-title">Карта клиентов</div>
+      <div class="hdr-simple-sub" id="cm-sub"></div>
+    </div>
+  </div>
+  <div id="cm-body"></div>
 </div>
 
 <!-- ═══════════════════ CONTRACTOR LIST ═══════════════════ -->
@@ -7624,7 +7647,7 @@ function getContractorsScreensHtml() {
 <!-- ═══════════════════ CONTRACTOR CARD ═══════════════════ -->
 <div id="contractor-card" class="screen">
   <div class="hdr-simple">
-    <div class="back-btn" onclick="show('contractor-list')">
+    <div class="back-btn" onclick="show(CN.backTo || 'contractor-list')">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white"
         stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <polyline points="15 18 9 12 15 6"/>
@@ -7738,6 +7761,162 @@ function getContractorsScreensHtml() {
     <button class="btn-primary" onclick="saveCheckForm()">Сохранить</button>
   </div>
 </div>`;
+}
+
+/* ─────────────────────────── ЗАГРУЗКА РЕЕСТРА ИЗ EXCEL ─────────────────────────── */
+async function cnReadXlsx(file) {
+  if (!window.JSZip) await new Promise((ok, no) => { const t = document.createElement('script'); t.src = 'jszip.min.js'; t.onload = ok; t.onerror = () => no(new Error('не загрузился модуль чтения Excel')); document.head.appendChild(t); });
+  const z = await JSZip.loadAsync(file), xml = async p => z.file(p) ? new DOMParser().parseFromString(await z.file(p).async('string'), 'application/xml') : null;
+  const tx = el => [...el.getElementsByTagNameNS('*', 't')].filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('');
+  const ss = await xml('xl/sharedStrings.xml'), S = ss ? [...ss.getElementsByTagNameNS('*', 'si')].map(tx) : [];
+  const sheets = Object.keys(z.files).filter(p => /^xl\/worksheets\/[^/]+\.xml$/.test(p)).sort();
+  const out = [];
+  for (const p of sheets) {
+    const d = await xml(p);
+    out.push([...d.getElementsByTagNameNS('*', 'row')].map(r => {
+      const a = [];
+      for (const c of r.getElementsByTagNameNS('*', 'c')) {
+        let i = 0; for (const ch of (c.getAttribute('r') || '').replace(/\d/g, '')) i = i * 26 + ch.charCodeAt(0) - 64;
+        const t = c.getAttribute('t'), v = c.getElementsByTagNameNS('*', 'v')[0];
+        a[i ? i - 1 : a.length] = t === 'inlineStr' ? tx(c) : !v ? '' : t === 's' ? S[+v.textContent] : v.textContent;
+      }
+      return Array.from(a, x => String(x ?? '').trim());
+    }));
+  }
+  return out;
+}
+const CN_REG = [[/^самарканд/, 'Самаркандская область'], [/^бухар/, 'Бухарская область'], [/^(джизак|жиззах|жиззак)/, 'Джизакская область'], [/^(хорезм|хоразм)/, 'Хорезмская область'], [/^ташкентск/, 'Ташкентская область'], [/^((город|г\.)\s*)?ташкент/, 'город Ташкент'],
+  [/^навои/, 'Навоийская область'], [/^кашкадар/, 'Кашкадарьинская область'], [/^сурхандар/, 'Сурхандарьинская область'], [/^сырдар/, 'Сырдарьинская область'], [/^наманган/, 'Наманганская область'], [/^андижан/, 'Андижанская область'], [/^ферган/, 'Ферганская область'], [/каракалпак/, 'Республика Каракалпакстан']];
+const CN_DIST = { 'ургутсский район': 'Ургутский район', 'хазорасп тумани': 'Хазараспский район', 'чилонзарский район': 'Чиланзарский район', 'город янгийуль': 'город Янгиюль' };
+function cnLocate(address, region) {
+  const p = String(address || '').split(',').map(x => x.trim()), low = p[0].toLowerCase();
+  const rn = (CN_REG.find(([re]) => re.test(low)) || CN_REG.find(([re]) => re.test(String(region || '').toLowerCase())) || [])[1] || null;
+  const r = CM.geo.r.find(x => x.n === rn); if (!r) return { region: null, district: null };
+  const norm = x => x.toLowerCase().replace(/[\s-]+/g, ' ').trim();
+  const d = norm(CN_DIST[(p[1] || '').toLowerCase()] || p[1] || '');
+  return { region: rn, district: (r.t.find(t => norm(t.n) === d) || {}).n || null };
+}
+const cnKey = c => (c.inn || '') + '|' + (c.short_name || c.name || '').toLowerCase().replace(/\s+/g, ' ').trim();
+async function cnImportPick(input) {
+  const f = input.files[0], box = document.getElementById('cn-import'); input.value = ''; if (!f) return;
+  const say = (h, bad) => { box.innerHTML = `<div style="background:#fff;border-radius:12px;padding:13px 15px;margin-bottom:10px;font-size:13px;color:${bad ? '#c0392b' : '#0B1030'}">${h}</div>`; };
+  say('Читаю файл…');
+  try {
+    await cnGeo();
+    let rows = null, hi = -1;
+    for (const sh of await cnReadXlsx(f)) { hi = sh.slice(0, 15).findIndex(r => r.includes('Наименование') && r.includes('ИНН')); if (hi >= 0) { rows = sh; break; } }
+    if (!rows) return say('Не нашёл таблицу: нужны столбцы «Наименование» и «ИНН».', true);
+    const H = rows[hi], col = (r, n) => { const i = H.indexOf(n); return i < 0 ? '' : (r[i] || '').replace(/\s{2,}/g, '; ').replace(/[,\s]+$/, ''); };
+    const recs = [], seen = new Set(); let dup = 0;
+    for (const r of rows.slice(hi + 1)) {
+      const short = col(r, 'Наименование').replace(/;/g, ''), name = col(r, 'Юридическое наименование') || short; if (!short) continue;
+      const mail = col(r, 'E-mail'), isMail = /^\S+@\S+\.\S+$/.test(mail);
+      const c = { type: 'customer', name, short_name: short, inn: col(r, 'ИНН') || null, legal_address: col(r, 'Адрес') || null, ...cnLocate(col(r, 'Адрес'), col(r, 'Регион')),
+        contact_phone: col(r, 'Телефон') || null, contact_person: col(r, 'Руководитель') || null, contact_email: isMail ? mail : null, notes: mail && !isMail ? 'Из столбца «E-mail» реестра: ' + mail : null };
+      const k = cnKey(c); if (seen.has(k)) { dup++; continue; } seen.add(k); recs.push(c);
+    }
+    const { data: have, error } = await window.sb.from('contractors').select('id, inn, name, short_name, legal_address, region, district, contact_phone, contact_person, contact_email').eq('type', 'customer');
+    if (error) throw error;
+    const by = new Map(have.map(c => [cnKey(c), c])), F = ['name', 'legal_address', 'region', 'district', 'contact_phone', 'contact_person', 'contact_email'];
+    const add = recs.filter(c => !by.has(cnKey(c)));
+    // пустые ячейки файла не стирают то, что уже заполнено в приложении
+    const upd = recs.filter(c => by.has(cnKey(c))).map(c => { const o = by.get(cnKey(c)), p = {}; F.forEach(k => { if (c[k] && c[k] !== o[k]) p[k] = c[k]; }); return { id: o.id, p }; }).filter(x => Object.keys(x.p).length);
+    const gone = have.filter(c => !seen.has(cnKey(c))).length, nop = recs.filter(c => !c.district).length;
+    CN.imp = { add, upd };
+    say(`<b>${esc(f.name)}</b><br>Клиентов в файле: <b>${recs.length}</b><br>Новых: ${add.length} · изменится: ${upd.length}${dup ? ` · повторов пропущено: ${dup}` : ''}${nop ? `<br>Район не распознан: ${nop}` : ''}${gone ? `<br>Есть в приложении, но нет в файле: ${gone} (останутся)` : ''}
+      ${add.length || upd.length ? `<div style="display:flex;gap:8px;margin-top:12px"><button class="btn-primary" id="cn-imp-go" onclick="cnImportRun()">Загрузить</button><button class="btn-secondary" onclick="document.getElementById('cn-import').innerHTML=''">Отмена</button></div>` : '<br>Изменений нет.'}`);
+  } catch (e) { say('Ошибка: ' + esc(e.message), true); }
+}
+async function cnImportRun() {
+  const btn = document.getElementById('cn-imp-go'), box = document.getElementById('cn-import'), { add, upd } = CN.imp;
+  btn.disabled = true; btn.textContent = 'Загружаю…';
+  try {
+    if (add.length) { const { error } = await window.sb.from('contractors').insert(add.map(c => ({ ...c, org_id: window.__gdpOrgId, created_by: window.__gdpStaffId }))); if (error) throw error; }
+    for (const u of upd) { const { error } = await window.sb.from('contractors').update(u.p).eq('id', u.id); if (error) throw error; }
+    await initContractorsHub();
+    box.innerHTML = `<div style="background:#D1FAE5;color:#14703A;border-radius:12px;padding:13px 15px;margin-bottom:10px;font-size:13px;font-weight:600">✓ Добавлено: ${add.length}, обновлено: ${upd.length}</div>`;
+  } catch (e) { btn.disabled = false; btn.textContent = 'Повторить'; box.insertAdjacentHTML('beforeend', `<div style="color:#c0392b;font-size:13px;margin-bottom:10px">Ошибка: ${esc(e.message)}. Выберите файл ещё раз: уже загруженное не задвоится.</div>`); }
+}
+
+/* ─────────────────────────── КАРТА КЛИЕНТОВ ─────────────────────────── */
+function cnByName(a, b) { return (a.short_name || a.name || '').localeCompare(b.short_name || b.name || '', 'ru'); }
+function cnPlace(c) { return [c.region, c.district].filter(Boolean).join(', '); }
+const CM = { geo: null, all: [], region: null, district: null };
+async function cnGeo() {
+  if (!CM.geo) { const r = await fetch('uzmap.json'); if (!r.ok) throw new Error('не загрузилась карта (' + r.status + ')'); CM.geo = await r.json(); }
+  return CM.geo;
+}
+async function cnFillRegions(reg, dist) {
+  try {
+    const g = await cnGeo(), el = document.getElementById('ff-region'); if (!el) return;
+    el.innerHTML = '<option value="">— не указана —</option>' + g.r.map(r => r.n).sort((a, b) => a.localeCompare(b, 'ru')).map(n => `<option ${n === reg ? 'selected' : ''}>${esc(n)}</option>`).join('');
+    cnFillDistricts(dist);
+  } catch (e) { console.error('[CN] regions:', e); }
+}
+function cnFillDistricts(dist) {
+  const r = CM.geo && CM.geo.r.find(x => x.n === document.getElementById('ff-region').value);
+  document.getElementById('ff-district').innerHTML = '<option value="">— не указан —</option>' + (r ? r.t.map(t => `<option ${t.n === dist ? 'selected' : ''}>${esc(t.n)}</option>`).join('') : '');
+}
+async function openClientMap(region = null, district = null) {
+  showScreen('cn-map');
+  const body = document.getElementById('cm-body');
+  body.innerHTML = loadingHtml();
+  try {
+    const [, all] = await Promise.all([cnGeo(), fetchContractors('customer')]);
+    CM.all = all.sort(cnByName); CM.region = region; CM.district = district;
+    cmRender();
+  } catch (e) { showError('cm-body', 'Ошибка: ' + e.message); }
+}
+function cmPick(region, district) { CM.region = region; CM.district = district || null; cmRender(); }
+function cmBack() {
+  if (CM.district) cmPick(CM.region); else if (CM.region) cmPick(null); else show('contractors-hub');
+}
+function cmColor(n, max) {
+  if (!n) return '#E3E8F4';
+  const k = Math.sqrt(n / max), a = [185, 203, 252], b = [15, 38, 152];
+  return `rgb(${a.map((x, i) => Math.round(x + (b[i] - x) * k)).join(',')})`;
+}
+function cmRender() {
+  const g = CM.geo, reg = g.r.find(r => r.n === CM.region) || null;
+  const inReg = reg ? CM.all.filter(c => c.region === reg.n) : CM.all;
+  const items = reg ? reg.t : g.r;
+  const cnt = {}; inReg.forEach(c => { const k = reg ? c.district : c.region; if (k) cnt[k] = (cnt[k] || 0) + 1; });
+  const noPlace = inReg.filter(c => !items.some(t => t.n === (reg ? c.district : c.region)));
+  const max = Math.max(1, ...Object.values(cnt));
+  const [x0, y0, x1, y1] = reg ? reg.b : [0, 0, g.view[0], g.view[1]];
+  const pad = reg ? Math.max(x1 - x0, y1 - y0) * .05 : 0, W = x1 - x0 + 2 * pad, H = y1 - y0 + 2 * pad;
+  const u = Math.max(W, H * 1.25) / 100;   // размер подписей в долях ширины карты
+  const pick = n => reg ? `cmPick(${gdpQ(reg.n)}, ${gdpQ(n)})` : `cmPick(${gdpQ(n)})`;
+  const shapes = items.filter(t => t.d).sort((a, b) => (a.id === 'UZ-TK') - (b.id === 'UZ-TK'));
+  const off = { 'UZ-TK': [2.5, -5], 'UZ-TO': [0, 4.5] };
+  const pts = shapes.filter(t => cnt[t.n]).map(t => ({ t, n: cnt[t.n], r: (cnt[t.n] > 99 ? 3 : 2.4) * u, x: t.c[0] + ((off[t.id] || [0])[0] || 0) * u, y: t.c[1] + ((off[t.id] || [0, 0])[1] || 0) * u }));
+  // раздвигаем метки, чтобы не перекрывали друг друга
+  for (let k = 0; k < 60; k++) for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+    const a = pts[i], b = pts[j]; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); const need = a.r + b.r + .3 * u;
+    if (d < need) { if (!d) { dx = 1; dy = 0; d = 1; } const m = (need - d) / 2 / d; a.x -= dx * m; a.y -= dy * m; b.x += dx * m; b.y += dy * m; }
+  }
+  const svg = `<svg viewBox="${x0 - pad} ${y0 - pad} ${W} ${H}" role="group" aria-label="Карта: ${esc(reg ? reg.n : 'Узбекистан')}" style="display:block;width:100%;max-height:62vh">
+    ${shapes.map(t => `<path d="${t.d}" fill="${cmColor(cnt[t.n] || 0, max)}" fill-rule="nonzero" stroke="${CM.district === t.n ? '#D97706' : '#fff'}" stroke-width="${(CM.district === t.n ? .7 : .22) * u}" stroke-linejoin="round"
+      style="cursor:pointer" onclick="${pick(t.n)}"><title>${esc(t.n)}: ${cnt[t.n] || 0}</title></path>`).join('')}
+    ${CM.district ? shapes.filter(t => t.n === CM.district).map(t => `<path d="${t.d}" fill="none" stroke="#D97706" stroke-width="${.7 * u}" pointer-events="none"/>`).join('') : ''}
+    ${pts.map(p => `<g style="cursor:pointer" onclick="${pick(p.t.n)}"><line x1="${p.t.c[0]}" y1="${p.t.c[1]}" x2="${p.x}" y2="${p.y}" stroke="#0B1030" stroke-width="${.2 * u}"/>
+      <circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="#fff" stroke="${CM.district === p.t.n ? '#D97706' : '#0F2698'}" stroke-width="${.4 * u}"/>
+      <text x="${p.x}" y="${p.y}" dy=".36em" text-anchor="middle" font-size="${2.7 * u}" font-weight="700" fill="#0B1030">${p.n}</text></g>`).join('')}
+  </svg>`;
+  const list = CM.district ? inReg.filter(c => c.district === CM.district) : [];
+  const rows = [...items].filter(t => cnt[t.n]).sort((a, b) => cnt[b.n] - cnt[a.n] || a.n.localeCompare(b.n, 'ru'));
+  document.getElementById('cm-title').textContent = CM.district || (reg ? reg.n : 'Карта клиентов');
+  document.getElementById('cm-sub').textContent = `Клиентов: ${CM.district ? list.length : inReg.length}`;
+  document.getElementById('cm-body').innerHTML = `
+    <div style="margin:14px 16px;padding:10px;background:#fff;border-radius:14px">${svg}</div>
+    <div style="padding:0 16px 24px">
+      ${CM.district ? (list.map(cnRowHtml).join('') || '<div style="padding:20px;text-align:center;color:#64748B;font-size:13px">В этом районе клиентов нет</div>') : `
+        <div style="font-size:12px;color:#64748B;margin-bottom:10px">Нажмите на ${reg ? 'район' : 'область'} на карте или в списке</div>
+        ${rows.map(t => `<button onclick="${pick(t.n)}" style="display:flex;width:100%;justify-content:space-between;gap:10px;align-items:center;padding:13px 15px;margin-bottom:7px;border:0;border-radius:12px;background:#fff;font:inherit;font-size:14px;color:#0B1030;text-align:left;cursor:pointer">
+          <span>${esc(t.n)}${reg && !t.d ? ' <small style="color:#64748B">(на карте нет границы)</small>' : ''}</span><b>${cnt[t.n]}</b></button>`).join('') || '<div style="padding:20px;text-align:center;color:#64748B;font-size:13px">Клиентов нет</div>'}
+        ${noPlace.length ? `<div style="font-size:13px;font-weight:700;margin:16px 0 8px">Без ${reg ? 'района' : 'региона'}: ${noPlace.length}</div>${noPlace.map(cnRowHtml).join('')}` : ''}`}
+      <div style="font-size:10px;color:#94A3B8;margin-top:14px">Границы: ${esc(g.src)}</div>
+    </div>`;
 }
 
 function applyContractors(container = document.body) {
@@ -15159,6 +15338,8 @@ button,input,select,textarea{font-family:inherit}
 .btn-danger{background:var(--bad-t)!important;color:var(--bad)!important;border:0!important;border-radius:14px!important;min-height:44px;font-weight:600}
 .form-actions,.form-footer,.print-actions,.action-row{display:flex;gap:10px;flex-wrap:wrap;padding:16px!important;background:transparent!important;border:0!important}
 .form-actions>*,.form-footer>*{flex:1 1 140px}
+/* кнопки формы — над нижним меню */
+.form-footer{position:static!important;margin-bottom:calc(96px + var(--safe-b,0px))!important}
 
 /* ── хабы разделов: карточки ── */
 .hub-cards,.card-grid,.section{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 14px 16px!important}
