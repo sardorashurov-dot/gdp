@@ -4270,7 +4270,7 @@ function showScreen(id) {
 async function fetchVehicles() {
   const { data, error } = await window.sb
     .from('vehicles')
-    .select('*')
+    .select('*, loggers(logger_code, model, is_active)')
     .order('reg_number');
   if (error) throw error;
   return data;
@@ -4464,6 +4464,7 @@ function renderVehicleCards() {
         </div>
         <div class="doc-title" style="font-size:14px;margin-bottom:4px">${esc(v.model)}</div>
         <div style="display:flex;justify-content:space-between;font-size:11px;color:#94A3B8">
+          <span>${(v.loggers || []).filter(l => l.is_active).map(l => '🌡 ' + esc(l.logger_code)).join(', ') || 'Логгер не установлен'}</span>
           <span>Режим: ${esc(v.temp_regime || '+2/+8°C')}</span>
           <span>${lastLog ? 'Последний рейс: ' + fmtDate(lastLog.trip_date) : 'Рейсов нет'}</span>
         </div>
@@ -4555,6 +4556,7 @@ async function openVehicleCard(vehicleId) {
           <div style="flex:1">
             <div style="font-size:18px;font-weight:800;color:#0B1030">${esc(v.model)}</div>
             <div style="font-size:13px;color:#94A3B8;margin-top:2px">${esc(v.reg_number)} · ${esc(v.year || '')}</div>
+            <div style="font-size:13px;color:#0B1030;margin-top:4px">🌡 Логгер: ${(v.loggers || []).filter(l => l.is_active).map(l => esc(l.logger_code) + ' (' + esc(l.model || '') + ')').join(', ') || 'не установлен'}</div>
             ${devOpen > 0
               ? `<span class="badge badge-red" style="margin-top:5px">⚠ ${devOpen} откл.</span>`
               : `<span class="badge badge-green" style="margin-top:5px">✓ Статус в норме</span>`}
