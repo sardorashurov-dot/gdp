@@ -4498,7 +4498,7 @@ function renderVehicleList() {
   const el = document.getElementById('vehicle-list-body');
   if (!el) return;
 
-  el.innerHTML = TK.vehicles.map(v => {
+  el.innerHTML = (canEditWarehouse() ? `<button class="btn-primary" style="margin-bottom:12px" onclick="vehEdit(null)">+ Добавить ТС</button>` : '') + TK.vehicles.map(v => {
     const vLogs = TK.logs.filter(l => l.vehicle_id === v.id);
     const devCount = vLogs.filter(l => l.deviation && l.status === 'open').length;
 
@@ -4520,6 +4520,93 @@ function renderVehicleList() {
 }
 
 /* ─────────────────────────── КАРТОЧКА ТС ─────────────────────────── */
+
+/* ── Иллюстрация и фото ТС ── */
+function vehIllustration(v) {
+  const isTruck = /isuzu|npr|камаз|hino|fuso/i.test((v.brand || '') + ' ' + (v.model || ''));
+  const boxW = isTruck ? 230 : 200;
+  return `<svg viewBox="0 0 360 190" style="width:100%;max-height:220px;display:block" aria-label="${esc(v.reg_number)}">
+    <rect x="0" y="160" width="360" height="30" fill="#E2E8F0"/>
+    <rect x="30" y="40" width="${boxW}" height="110" rx="6" fill="#fff" stroke="#94A3B8" stroke-width="2"/>
+    ${v.has_refrigerator ? `<rect x="${30 + boxW / 2 - 35}" y="24" width="70" height="18" rx="4" fill="#CBD5E1"/><g stroke="#64748B" stroke-width="2">${[0,1,2,3,4].map(i => `<line x1="${30 + boxW / 2 - 25 + i * 12}" y1="28" x2="${30 + boxW / 2 - 25 + i * 12}" y2="38"/>`).join('')}</g>` : ''}
+    <text x="${30 + boxW / 2}" y="100" text-anchor="middle" font-size="15" font-weight="700" fill="#2F55E4">${v.has_refrigerator ? '❄ РЕФРИЖЕРАТОР' : 'ФУРГОН'}</text>
+    <path d="M${30 + boxW + 4} 70 h58 l32 38 v42 h-90 z" fill="#2F55E4"/>
+    <path d="M${30 + boxW + 14} 78 h42 l22 28 h-64 z" fill="#BFDBFE"/>
+    <circle cx="80" cy="155" r="17" fill="#334155"/><circle cx="80" cy="155" r="7" fill="#CBD5E1"/>
+    <circle cx="${30 + boxW + 50}" cy="155" r="17" fill="#334155"/><circle cx="${30 + boxW + 50}" cy="155" r="7" fill="#CBD5E1"/>
+    <rect x="${30 + boxW + 20}" y="114" width="60" height="14" rx="2" fill="#fff" stroke="#334155"/>
+    <text x="${30 + boxW + 50}" y="125" text-anchor="middle" font-size="9" font-weight="700" fill="#0B1030">${esc(v.reg_number || '')}</text>
+    <text x="14" y="22" font-size="13" font-weight="700" fill="#0B1030">${esc(((v.brand || '') + ' ' + (v.model || '')).trim())}</text>
+  </svg>`;
+}
+async function vehPhotoLoad(p, elId) {
+  const el = document.getElementById(elId); if (!el) return;
+  if (/^data:/.test(p)) { el.src = p; return; }
+  const { data } = await window.sb.storage.from('gdp-docs').createSignedUrl(p, 3600);
+  if (data) el.src = data.signedUrl;
+}
+async function vehPhotoUpload(vid, input) {
+  const f = input.files[0]; if (!f) return;
+  try {
+    const path = `${window.__gdpOrgId}/vehicles/${vid}/photo-${Date.now().toString(36)}.${(f.name.split('.').pop() || 'jpg').toLowerCase()}`;
+    const { error } = await window.sb.storage.from('gdp-docs').upload(path, f, { contentType: f.type || 'image/jpeg', upsert: false });
+    if (error) throw error;
+    const { error: e2 } = await window.sb.from('vehicles').update({ photo: path }).eq('id', vid);
+    if (e2) throw e2;
+    openVehicleCard(vid);
+  } catch (e) { showError('Ошибка загрузки фото: ' + e.message); }
+}
+
+/* ── Редактирование / добавление ТС ── */
+async function vehEdit(vid) {
+  showScreen('vehicle-card');
+  const headerEl = document.getElementById('vc-header'), detailEl = document.getElementById('vc-detail'), logsEl = document.getElementById('vc-logs');
+  if (logsEl) logsEl.innerHTML = '';
+  if (headerEl) headerEl.innerHTML = `<div style="padding:0 16px 12px;font-size:18px;font-weight:800">${vid ? 'Редактирование ТС' : 'Новое ТС'}</div>`;
+  const [{ data: v }, { data: lg }] = await Promise.all([
+    vid ? window.sb.from('vehicles').select('*').eq('id', vid).single() : Promise.resolve({ data: { is_active: true, has_refrigerator: false, is_own: true } }),
+    window.sb.from('loggers').select('id,logger_code,model,vehicle_id,location,zone_id').eq('is_active', true).order('logger_code'),
+  ]);
+  const mine = (lg || []).filter(l => vid && l.vehicle_id === vid).map(l => l.id);
+  const free = (lg || []).filter(l => l.vehicle_id === (vid || null) || (!l.vehicle_id && !l.zone_id && !l.location) || mine.includes(l.id));
+  const F = (k, label, type = 'text', extra = '') => `<label style="display:block;margin-bottom:10px;font-size:13px">${label}<br>
+    <input id="ve-${k}" type="${type}" value="${esc(v[k] ?? '')}" ${extra} style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px"></label>`;
+  const C = (k, label) => `<label style="display:inline-flex;gap:6px;align-items:center;margin:0 14px 10px 0;font-size:13px"><input id="ve-${k}" type="checkbox" ${v[k] ? 'checked' : ''}> ${label}</label>`;
+  detailEl.innerHTML = `<div class="info-block" style="margin:0 16px 12px">
+    ${F('reg_number', 'Гос. номер *')}${F('brand', 'Марка')}${F('model', 'Модель')}${F('year', 'Год', 'number')}
+    ${F('capacity_kg', 'Грузоподъёмность, кг', 'number')}
+    ${F('cargo_regime', 'Режим перевозки (например +15/+25°C)')}
+    <div style="display:flex;gap:10px">${F('temp_min', 'Т° мин', 'number', 'step="0.1"')}${F('temp_max', 'Т° макс', 'number', 'step="0.1"')}</div>
+    ${C('has_refrigerator', 'Рефрижератор')}${C('is_own', 'Собственное ТС')}${C('is_active', 'Активно')}
+    ${F('contractor_name', 'Перевозчик (если наёмное)')}${F('driver_name', 'Водитель, ФИО')}${F('driver_phone', 'Телефон водителя', 'tel')}
+    <label style="display:block;margin-bottom:10px;font-size:13px">Примечание<br><textarea id="ve-notes" rows="3" style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px">${esc(v.notes || '')}</textarea></label>
+    <label style="display:block;margin-bottom:10px;font-size:13px">Логгер в машине<br><select id="ve-logger" style="width:100%;padding:8px;border:1px solid #CBD5E1;border-radius:8px">
+      <option value="">— нет —</option>${free.map(l => `<option value="${l.id}" ${mine.includes(l.id) ? 'selected' : ''}>${esc(l.logger_code)} (${esc(l.model || '')})</option>`).join('')}</select></label>
+    <div style="display:flex;gap:10px;margin-top:6px"><button class="btn-primary" onclick="vehSave(${vid ? gdpQ(vid) : 'null'})">Сохранить</button>
+      <button class="btn-secondary" onclick="${vid ? `openVehicleCard(${gdpQ(vid)})` : 'openVehicleList()'}">Отмена</button></div>
+    <div id="ve-msg" style="margin-top:8px;font-size:13px"></div></div>`;
+}
+async function vehSave(vid) {
+  const g = k => document.getElementById('ve-' + k), msg = document.getElementById('ve-msg');
+  const num = k => g(k).value === '' ? null : Number(g(k).value);
+  const p = { reg_number: g('reg_number').value.trim(), brand: g('brand').value.trim() || null, model: g('model').value.trim() || null,
+    year: num('year'), capacity_kg: num('capacity_kg'), cargo_regime: g('cargo_regime').value.trim() || null,
+    temp_min: num('temp_min'), temp_max: num('temp_max'), has_refrigerator: g('has_refrigerator').checked, is_own: g('is_own').checked,
+    is_active: g('is_active').checked, contractor_name: g('contractor_name').value.trim() || null,
+    driver_name: g('driver_name').value.trim() || null, driver_phone: g('driver_phone').value.trim() || null, notes: g('notes').value.trim() || null };
+  if (!p.reg_number) { msg.style.color = '#c0392b'; msg.textContent = 'Укажите гос. номер'; return; }
+  try {
+    let id = vid;
+    if (vid) { const { error } = await window.sb.from('vehicles').update(p).eq('id', vid); if (error) throw error; }
+    else { const { data, error } = await window.sb.from('vehicles').insert({ ...p, org_id: window.__gdpOrgId }).select('id').single(); if (error) throw error; id = data.id; }
+    const lgId = g('logger').value;
+    const { error: e1 } = await window.sb.from('loggers').update({ vehicle_id: null }).eq('vehicle_id', id).neq('id', lgId || '00000000-0000-0000-0000-000000000000');
+    if (e1) throw e1;
+    if (lgId) { const { error: e2 } = await window.sb.from('loggers').update({ vehicle_id: id, location: 'Авто · ' + p.reg_number }).eq('id', lgId); if (e2) throw e2; }
+    TK.vehicles = [];
+    openVehicleCard(id);
+  } catch (e) { msg.style.color = '#c0392b'; msg.textContent = 'Ошибка: ' + e.message; }
+}
 
 /* ── Документы ТС (справки, паспорта установок и т.п.) ── */
 async function vehFileUpload(vid, input) {
@@ -4606,6 +4693,13 @@ async function openVehicleCard(vehicleId) {
     // Детали
     if (detailEl) {
       detailEl.innerHTML = `
+        <div style="margin:0 16px 12px;border-radius:14px;overflow:hidden;background:#F1F5FB;position:relative">
+          ${v.photo ? `<img id="vc-photo" alt="${esc(v.reg_number)}" style="width:100%;max-height:260px;object-fit:contain;display:block;background:#F1F5FB">` : vehIllustration(v)}
+          ${canEditWarehouse() ? `<div style="position:absolute;right:8px;bottom:8px;display:flex;gap:6px">
+            <label class="btn-sm" style="cursor:pointer;background:#fff">📷 ${v.photo ? 'Заменить фото' : 'Добавить фото'}
+              <input type="file" accept="image/*" style="display:none" onchange="vehPhotoUpload(${gdpQ(v.id)}, this)"></label>
+            <button class="btn-sm" style="background:#fff" onclick="vehEdit(${gdpQ(v.id)})">✏️ Редактировать</button></div>` : ''}
+        </div>
         <div class="info-block" style="margin:0 16px 12px">
           <div class="info-block-title">Технические данные</div>
           <div class="info-row"><span class="info-key">Гос. номер</span>
@@ -4673,6 +4767,8 @@ async function openVehicleCard(vehicleId) {
               </div>`).join('')}
           </div>` : ''}`;
     }
+
+    if (v.photo) vehPhotoLoad(v.photo, 'vc-photo');
 
     // Последние рейсы
     if (logsEl) {
