@@ -16379,9 +16379,21 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
     await load(PDFLIB); await load(FONTKIT);
     const { PDFDocument, rgb } = window.PDFLib;
 
+    // база отдаёт не больше 1000 строк за раз — забираем период частями
+    async function allRecs() {
+      const out = [];
+      for (let off = 0; ; off += 1000) {
+        let qy = sb.from('temp_humidity_log').select('*').eq('org_id', ORGP()).eq('zone_id', zone.id)
+          .gte('record_date', from).lte('record_date', to);
+        if (logger) qy = qy.or(`logger_id.eq.${logger.id},logger_id.is.null`);
+        const { data, error } = await qy.order('record_date').order('record_time').order('id').range(off, off + 999);
+        if (error) return { data: null, error };
+        out.push(...(data || []));
+        if (!data || data.length < 1000) return { data: out, error: null };
+      }
+    }
     const [{ data: recs, error }, { data: lg }] = await Promise.all([
-      sb.from('temp_humidity_log').select('*').eq('org_id', ORGP()).eq('zone_id', zone.id)
-        .gte('record_date', from).lte('record_date', to).order('record_date').order('record_time'),
+      allRecs(),
       sb.from('loggers').select('logger_code').eq('org_id', ORGP()).eq('zone_id', zone.id).eq('is_active', true)
     ]);
     if (error) throw new Error(error.message);
