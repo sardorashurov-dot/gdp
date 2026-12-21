@@ -5789,7 +5789,7 @@ function getTransportScreensHtml() {
   <!-- Статистика -->
   <div class="section" style="padding-top:18px">
     <div id="tk-stats">
-      <div class="tk-stat-row" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"></div>
+      <div class="tk-stat-row" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px"></div>
     </div>
   </div>
 
@@ -16465,20 +16465,48 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
         <label>Зона и логгер
           <select name="zone" required>${points.map(p => `<option value="${p.v}">${esc(p.t)}</option>`).join('')}</select>
         </label>
-        <label>Месяц<input type="month" name="month" value="${m}" required /></label>
-        <div class="hint" style="font-size:12px;color:#5b6387">Журнал выйдет на вашем бланке ${code}: на листе 19 дней, замеры 9:00 и 16:00, со штампом «КОПИЯ».</div>
+        <label>Период
+          <select name="ptype" onchange="gdpJpPeriod(this.value)">
+            <option value="month">Один месяц</option>
+            <option value="months">С месяца по месяц</option>
+            <option value="dates">С числа по число</option>
+          </select>
+        </label>
+        <div id="jp-p-month"><label>Месяц<input type="month" name="month" value="${m}" /></label></div>
+        <div id="jp-p-months" hidden style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+          <label>С месяца<input type="month" name="m_from" value="${m}" /></label>
+          <label>По месяц<input type="month" name="m_to" value="${m}" /></label>
+        </div>
+        <div id="jp-p-dates" hidden style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+          <label>С числа<input type="date" name="d_from" value="${m}-01" /></label>
+          <label>По число<input type="date" name="d_to" value="${dstr(now)}" /></label>
+        </div>
+        <div class="hint" style="font-size:12px;color:#5b6387">Журнал выйдет на вашем бланке ${code}: на листе 19 дней, замеры 9:00 и 16:00, со штампом «КОПИЯ». Период — не больше года.</div>
         <div id="jp-msg" style="font-size:13px;color:#c0392b"></div>
         <button class="btn-primary" type="submit" id="jp-btn">Сформировать</button>
       </form>`);
     window.__jpPoints = points;
+    window.gdpJpPeriod('month');
+  };
+  window.gdpJpPeriod = function (t) {
+    ['month', 'months', 'dates'].forEach(k => { const el = document.getElementById('jp-p-' + k); if (el) { el.hidden = k !== t; el.style.display = k !== t ? 'none' : (k === 'month' ? 'block' : 'grid'); } });
   };
 
   window.gdpJournalPrintGo = async function (code) {
     const f = document.querySelector('#journal-print form, [id="journal-print"] form') || document.querySelector('form');
     const fd = new FormData(f), btn = document.getElementById('jp-btn'), msg = document.getElementById('jp-msg');
     const pt = (window.__jpPoints || []).find(p => p.v === fd.get('zone')), zone = pt.z;
-    const [y, mo] = fd.get('month').split('-').map(Number);
-    const from = `${y}-${pad(mo)}-01`, to = dstr(new Date(y, mo, 0));
+    const lastDay = ym => { const [yy, mm] = ym.split('-').map(Number); return dstr(new Date(yy, mm, 0)); };
+    const ptype = fd.get('ptype') || 'month';
+    let from, to, label;
+    if (ptype === 'months') { from = (fd.get('m_from') || '') + '-01'; to = fd.get('m_to') ? lastDay(fd.get('m_to')) : ''; }
+    else if (ptype === 'dates') { from = fd.get('d_from') || ''; to = fd.get('d_to') || ''; }
+    else { from = (fd.get('month') || '') + '-01'; to = fd.get('month') ? lastDay(fd.get('month')) : ''; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) { msg.textContent = 'Укажите период полностью.'; return; }
+    if (from > to) { msg.textContent = 'Начало периода позже конца — поменяйте даты местами.'; return; }
+    if ((new Date(to) - new Date(from)) / 864e5 > 366) { msg.textContent = 'Период больше года. Выберите не больше 12 месяцев.'; return; }
+    const ru = d => d.split('-').reverse().join('.');
+    label = ptype === 'month' ? `${from.slice(5, 7)}.${from.slice(0, 4)}` : `${ru(from)}–${ru(to)}`;
     btn.disabled = true; btn.textContent = 'Формирую…'; msg.textContent = '';
     try {
       let pdf = await buildSD06(zone, from, to, pt.lg);
@@ -16487,7 +16515,7 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
       const path = `${ORGP()}/copies/journals/SD06-${Date.now().toString(36)}.pdf`;
       const up = await sb.storage.from('gdp-docs').upload(path, new Blob([pdf], { type: 'application/pdf' }), { contentType: 'application/pdf' });
       if (up.error) throw new Error(up.error.message);
-      const name = `Ф-СД-06 ${zone.zone_name}${pt.lg ? ' ' + pt.lg.logger_code : ''} ${pad(mo)}.${y} (копия).pdf`;
+      const name = `Ф-СД-06 ${zone.zone_name}${pt.lg ? ' ' + pt.lg.logger_code : ''} ${label} (копия).pdf`;
       const { data, error } = await sb.storage.from('gdp-docs').createSignedUrl(path, 600, { download: name });
       if (error) throw new Error(error.message);
       const tg = window.Telegram?.WebApp;
