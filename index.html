@@ -4293,9 +4293,10 @@ async function fetchTransportLogs(vehicleId = null, limit = 50) {
       route_from, route_to, cargo_type, cargo_regime,
       departure_temp, arrival_temp, max_temp, min_temp,
       logger_id, deviation, deviation_reason, corrective_action,
-      responsible_id, status, notes, regimes, files,
+      responsible_id, status, notes, regimes, files, trip_time, pending_responsible,
       vehicles(reg_number, model),
-      staff:responsible_id(full_name)
+      staff:responsible_id(full_name),
+      pstaff:pending_responsible(full_name)
     `)
     .order('trip_date', { ascending: false })
     .limit(limit);
@@ -4847,8 +4848,10 @@ async function openTlogList(vehicleId = null) {
   if (listEl) listEl.innerHTML = loadingHtml();
 
   try {
-    const logs = await fetchTransportLogs(vehicleId, 100);
+    const [logs, pend] = await Promise.all([fetchTransportLogs(vehicleId, 400),
+      window.sb.from('transport_logs').select('id', { count: 'exact', head: true }).eq('pending_responsible', window.__gdpStaffId).is('responsible_id', null)]);
     TK.logs = logs;
+    TK.pendingMine = pend.count || 0;
     renderTlogList(logs);
   } catch (err) {
     showError('tlog-list-body', err.message);
@@ -4863,13 +4866,18 @@ function renderTlogList(logs) {
     ? logs
     : logs.filter(l => TK.filterStatus === 'deviation' ? l.deviation : !l.deviation);
 
+  const bar = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      ${TK.pendingMine ? `<button class="btn-primary" style="font-size:13px" onclick="goTkConfirm()">✍️ Подтвердить записи (${TK.pendingMine})</button>` : ''}
+      ${canAdminWarehouse() ? `<button class="btn-secondary" style="font-size:13px" onclick="goTkImport()">⬆ Загрузить журнал (Word)</button>` : ''}
+      ${canAdminWarehouse() && !TK.pendingMine ? `<button class="btn-secondary" style="font-size:13px" onclick="goTkConfirm()">Ожидают подтверждения</button>` : ''}
+    </div>`;
   if (filtered.length === 0) {
-    el.innerHTML = `<div style="text-align:center;padding:40px;color:#94A3B8;font-size:13px">
+    el.innerHTML = bar + `<div style="text-align:center;padding:40px;color:#94A3B8;font-size:13px">
       Записей нет</div>`;
     return;
   }
 
-  el.innerHTML = filtered.map(l => {
+  el.innerHTML = bar + filtered.map(l => {
     const hasDeviation = l.deviation;
     const regime = l.cargo_regime || l.cargo_type || '—';
 
@@ -4884,8 +4892,8 @@ function renderTlogList(logs) {
         <div class="doc-title">${esc(l.route_from)} → ${esc(l.route_to)}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px">
           <div>
-            <span style="font-size:11px;color:#94A3B8">${fmtDate(l.trip_date)} · ${esc(regime)}</span><br>
-            <span style="font-size:11px;color:#64748B">${esc(l.staff?.full_name || '—')}${(l.files || []).length ? ' · 📈 ' + l.files.length : ''}</span>
+            <span style="font-size:11px;color:#94A3B8">${fmtDate(l.trip_date)}${l.trip_time ? ' ' + esc(String(l.trip_time).slice(0, 5)) : ''} · ${esc(regime)}</span><br>
+            <span style="font-size:11px;color:#64748B">${l.pending_responsible && !l.responsible_id ? '⏳ ждёт подтверждения: ' + esc(l.pstaff?.full_name || '—') : esc(l.staff?.full_name || '—')}${(l.files || []).length ? ' · 📈 ' + l.files.length : ''}</span>
           </div>
           <div style="text-align:right">
             ${tkRows(l).map(r => `<div style="font-size:13px;font-weight:700;white-space:nowrap">${r.departure_temp ?? '—'}° <span style="color:#94A3B8;font-weight:400">→</span> ${r.arrival_temp ?? '—'}°</div>`).join('')}
@@ -4950,6 +4958,197 @@ async function tlogFileDel(id, path) {
   const { error } = await window.sb.from('transport_logs').update({ files: ((l && l.files) || []).filter(f => f.path !== path) }).eq('id', id);
   if (error) tkMsg('tf-msg', 'Ошибка: ' + error.message, true); else openTlogDetail(id);
 }
+
+/* ── Загрузка журнала Ф-ТК-01 из Word: записи встают «ожидает подтверждения» на ответственного ── */
+async function goTkImport() {
+  const [{ data: veh }, { data: staff }] = await Promise.all([
+    window.sb.from('vehicles').select('id,reg_number,model,cargo_regime,temp_min,temp_max,loggers(logger_code,is_active)').eq('org_id', window.__gdpOrgId).order('reg_number'),
+    window.sb.from('staff').select('id,full_name,role,position').eq('org_id', window.__gdpOrgId).order('full_name'),
+  ]);
+  window.__tkiVeh = veh || []; window.__tkiStaff = staff || []; window.__tiStaff = window.__tiStaff || staff || [];
+  window.setScreen('tk-import', `
+    <div class="screen-header"><button class="btn-back" onclick="openTlogList()">← Ф-ТК-01</button><h2>Загрузка журнала Ф-ТК-01</h2></div>
+    <p style="padding:0 16px">Выберите Word-файлы журнала (.docx) на бланке Ф-ТК-01 — можно несколько, по одному на автомобиль. Записи загрузятся как <b>«ожидает подтверждения»</b>: подпись ответственного появится только после того, как он сам их проверит и подтвердит.</p>
+    <div style="padding:0 16px"><input type="file" id="tki-file" accept=".docx" multiple onchange="tkiParse()"></div>
+    <div id="tki-out" style="margin:14px 16px"></div>`);
+}
+
+const _tkiNorm = s => String(s || '').toUpperCase().replace(/[^0-9A-ZА-ЯЁ]/g, '');
+const _tkiEmpty = s => !s || /^[-–—\s]*$/.test(s) || /^(нет|не выявлено|не обнаружено|норма|в норме|0)$/i.test(String(s).trim());
+
+async function tkiParse() {
+  const files = [...document.getElementById('tki-file').files], out = document.getElementById('tki-out');
+  if (!files.length) return;
+  out.innerHTML = loadingHtml('Читаю файлы…');
+  try {
+    if (!window.JSZip) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = new URL('jszip.min.js', document.baseURI).href; sc.onload = ok; sc.onerror = () => no(new Error('Не загрузился JSZip')); document.head.appendChild(sc); });
+    const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', td = today();
+    window.__tkiSets = [];
+    for (const f of files) {
+      const zip = await JSZip.loadAsync(await f.arrayBuffer());
+      const doc = new DOMParser().parseFromString(await zip.file('word/document.xml').async('string'), 'application/xml');
+      const recs = [], bad = []; let col = null, day = null;
+      for (const tr of doc.getElementsByTagNameNS(W, 'tr')) {
+        const c = [...tr.childNodes].filter(n => n.localName === 'tc').map(tc => tc.textContent.replace(/\s+/g, ' ').trim());
+        const lat = { a: 'а', e: 'е', o: 'о', p: 'р', c: 'с', x: 'х', t: 'т', m: 'м', k: 'к', h: 'н', b: 'в', y: 'у' };   // в бланке «Teм-ра» — латиница
+        const low = c.map(x => x.toLowerCase().replace(/[aeopcxtmkhby]/g, ch => lat[ch]));
+        // строка заголовка: «Дата», «Время», «Тем-ра…», «Отклонение…», «Проверено кем…»
+        const fi = re => low.findIndex(x => re.test(x));
+        if (fi(/^дата/) >= 0 && fi(/тем|т°|темп/) >= 0) {
+          col = { date: fi(/^дата/), time: fi(/^время/), temp: fi(/тем|т°|темп/), dev: fi(/отклон/), who: fi(/провер|ф\.?\s?и\.?\s?о|кем/), serial: fi(/серийн|логгер/) };
+          day = null; continue;
+        }
+        if (!col || c.length <= col.temp) continue;
+        const dm = (c[col.date] || '').match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/);
+        if (dm) { const y = dm[3].length === 2 ? '20' + dm[3] : dm[3]; day = `${y}-${dm[2].padStart(2, '0')}-${dm[1].padStart(2, '0')}`; }
+        const t = _tiNum(c[col.temp]);
+        if (t == null || !day) continue;                           // пустая строка — не загружаем
+        const tmm = col.time >= 0 ? (c[col.time] || '').match(/(\d{1,2})[:.](\d{2})/) : null;
+        const time = tmm ? `${tmm[1].padStart(2, '0')}:${tmm[2]}` : '';
+        if (day > td) { bad.push(`${fmtDate(day)} — дата в будущем`); continue; }
+        recs.push({ date: day, time, t, dev: col.dev >= 0 ? (c[col.dev] || '') : '', who: col.who >= 0 ? (c[col.who] || '') : '', serial: col.serial >= 0 ? (c[col.serial] || '') : '' });
+      }
+      // автомобиль: по госномеру или ID логгера в имени файла и в тексте журнала
+      const hay = _tkiNorm(f.name + ' ' + doc.documentElement.textContent);
+      const v = window.__tkiVeh.find(x => x.reg_number && hay.includes(_tkiNorm(x.reg_number)))
+             || window.__tkiVeh.find(x => (x.loggers || []).some(l => l.logger_code && hay.includes(_tkiNorm(l.logger_code))));
+      window.__tkiSets.push({ file: f.name, vid: v ? v.id : '', recs, bad, noHeader: !col });
+    }
+    tkiRender();
+  } catch (e) { out.innerHTML = `<div class="alert alert-warn">Не удалось прочитать файл: ${esc(e.message)}</div>`; }
+}
+
+function _tkiRegimeOf(v) {
+  const r = v ? vehRegime(v) : '';
+  return TK_REGIMES.find(x => _tkiNorm(x) === _tkiNorm(r)) || TK_REGIMES[0];
+}
+
+function tkiRender() {
+  const out = document.getElementById('tki-out'), V = window.__tkiVeh, S = window.__tkiStaff;
+  const staffOpt = sel => `<option value="">— выберите —</option>` + S.map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.full_name)}${s.position ? ' · ' + esc(s.position) : ''}</option>`).join('');
+  out.innerHTML = window.__tkiSets.map((st, i) => {
+    const v = V.find(x => x.id === st.vid);
+    st.regime = st.regime || _tkiRegimeOf(v);
+    const whos = [...new Set(st.recs.map(r => r.who || '—'))];
+    st.map = st.map || Object.fromEntries(whos.map(w => [w, _tiGuessStaff(w)]));
+    const d1 = st.recs.length ? st.recs.reduce((a, r) => r.date < a ? r.date : a, st.recs[0].date) : null;
+    const d2 = st.recs.length ? st.recs.reduce((a, r) => r.date > a ? r.date : a, st.recs[0].date) : null;
+    const [lo, hi] = regimeLimits(st.regime).min;
+    const nBad = st.recs.filter(r => r.t < lo || r.t > hi || !_tkiEmpty(r.dev)).length;
+    return `<div class="card" style="padding:12px;margin-bottom:12px;border:1px solid #e3e8ef;border-radius:10px;background:#fff">
+      <b style="overflow-wrap:anywhere">${esc(st.file)}</b>
+      ${st.noHeader ? `<div class="alert alert-warn">В файле не найдена таблица Ф-ТК-01 (строка «Дата · Время · Тем-ра…»).</div>` : ''}
+      <label style="display:block;margin:8px 0 4px">Автомобиль
+        <select class="form-select" onchange="window.__tkiSets[${i}].vid=this.value;window.__tkiSets[${i}].regime=null;tkiRender()"><option value="">— выберите —</option>${V.map(x => `<option value="${x.id}" ${x.id === st.vid ? 'selected' : ''}>${esc(x.reg_number)}${x.model ? ' · ' + esc(x.model) : ''}</option>`).join('')}</select></label>
+      ${v ? '' : `<div class="alert alert-warn">Автомобиль не определился по файлу — выберите вручную.</div>`}
+      <label style="display:block;margin:4px 0">Режим
+        <select class="form-select" onchange="window.__tkiSets[${i}].regime=this.value;tkiRender()">${TK_REGIMES.map(r => `<option ${r === st.regime ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
+      <div style="margin:6px 0">Записей: <b>${st.recs.length}</b>${d1 ? ` · ${fmtDate(d1)} — ${fmtDate(d2)}` : ''}${nBad ? ` · <span style="color:#D93A3F">с отклонением: ${nBad}</span>` : ''}</div>
+      ${st.bad.length ? `<div class="alert alert-warn">Пропущено ${st.bad.length}: ${esc(st.bad.slice(0, 3).join('; '))}${st.bad.length > 3 ? '…' : ''}</div>` : ''}
+      ${whos.map(w => `<div style="margin:4px 0">«${esc(w)}» (${st.recs.filter(r => (r.who || '—') === w).length}) → подтверждает:
+        <select class="form-select" onchange="window.__tkiSets[${i}].map[${gdpQ(w)}]=this.value">${staffOpt(st.map[w])}</select></div>`).join('')}
+    </div>`;
+  }).join('') + `<button class="btn-primary" id="tki-go" onclick="tkiImport()">Загрузить как «ожидает подтверждения»</button><div id="tki-msg" style="margin-top:10px"></div>`;
+}
+
+async function tkiImport() {
+  const msg = document.getElementById('tki-msg'), btn = document.getElementById('tki-go');
+  const S = window.__tkiStaff, V = window.__tkiVeh;
+  btn.disabled = true; btn.textContent = 'Загружаю…'; msg.textContent = '';
+  try {
+    let added = 0, dup = 0; const rep = [];
+    for (const st of window.__tkiSets) {
+      if (!st.recs.length) continue;
+      const v = V.find(x => x.id === st.vid);
+      if (!v) throw new Error('Не выбран автомобиль для ' + st.file);
+      const miss = Object.entries(st.map).filter(([, val]) => !val).map(([w]) => w);
+      if (miss.length) throw new Error(`${st.file}: выберите, кто подтверждает «${miss.join('», «')}»`);
+      const lgCode = (v.loggers || []).filter(l => l.is_active).map(l => l.logger_code).join(', ') || null;
+      const dates = st.recs.map(r => r.date).sort();
+      const { data: ex, error: e0 } = await window.sb.from('transport_logs').select('trip_date,trip_time,departure_temp')
+        .eq('vehicle_id', v.id).gte('trip_date', dates[0]).lte('trip_date', dates[dates.length - 1]).limit(10000);
+      if (e0) throw e0;
+      const key = (d, tm, t) => `${d}|${String(tm || '').slice(0, 5)}|${Number(t)}`;
+      const have = new Set((ex || []).map(e => key(e.trip_date, e.trip_time, e.departure_temp)));
+      const [lo, hi] = regimeLimits(st.regime).min;
+      const rows = st.recs.filter(r => !have.has(key(r.date, r.time, r.t))).map(r => {
+        const sid = st.map[r.who || '—'];
+        const out = r.t < lo || r.t > hi, devTxt = _tkiEmpty(r.dev) ? '' : r.dev;
+        const dev = out || !!devTxt;
+        const logger = (r.serial && /\w{4,}/.test(r.serial)) ? r.serial : lgCode;
+        return { org_id: window.__gdpOrgId, vehicle_id: v.id, trip_date: r.date, trip_time: r.time || null,
+          route_from: 'Пункт А (отгрузка)', route_to: '—', cargo_regime: st.regime,
+          regimes: [{ regime: st.regime, logger_id: logger, departure_temp: r.t, arrival_temp: null, max_temp: null, min_temp: null }],
+          logger_id: logger, departure_temp: r.t,
+          deviation: dev, deviation_reason: dev ? (devTxt || `Температура ${r.t}°C вне режима ${st.regime}`) : null,
+          status: dev ? 'open' : 'closed', responsible_id: null, pending_responsible: sid,
+          source: 'import: ' + st.file, created_by: window.__gdpStaffId };
+      });
+      dup += st.recs.length - rows.length;
+      for (let k = 0; k < rows.length; k += 500) {
+        const { error } = await window.sb.from('transport_logs').insert(rows.slice(k, k + 500));
+        if (error) throw error;
+      }
+      added += rows.length; rep.push(`${v.reg_number}: ${rows.length}`);
+    }
+    msg.style.color = '#1e8e3e';
+    msg.innerHTML = `✓ Загружено ${added} записей (${esc(rep.join(', '))})${dup ? `, пропущено уже имеющихся: ${dup}` : ''}. Они ждут подтверждения ответственным.`;
+    btn.textContent = 'Готово';
+  } catch (e) { msg.style.color = '#c0392b'; msg.textContent = 'Ошибка: ' + e.message; btn.disabled = false; btn.textContent = 'Загрузить как «ожидает подтверждения»'; }
+}
+
+/* ── Подтверждение загруженных записей Ф-ТК-01 (подписывает сам ответственный) ── */
+async function goTkConfirm() {
+  window.setScreen('tk-confirm', loadingHtml('Загрузка…'));
+  try {
+    const { data, error } = await window.sb.from('transport_logs').select('id,trip_date,deviation,vehicles(reg_number)')
+      .eq('pending_responsible', window.__gdpStaffId).is('responsible_id', null).order('trip_date').limit(10000);
+    if (error) throw error;
+    const by = {};
+    (data || []).forEach(r => { const k = r.vehicles?.reg_number || '—'; const o = by[k] || (by[k] = { n: 0, bad: 0, d1: r.trip_date, d2: r.trip_date }); o.n++; if (r.deviation) o.bad++; if (r.trip_date < o.d1) o.d1 = r.trip_date; if (r.trip_date > o.d2) o.d2 = r.trip_date; });
+    const total = (data || []).length, td = today();
+    let allH = '';
+    if (canAdminWarehouse()) {
+      const { data: all } = await window.sb.from('transport_logs').select('vehicles(reg_number),pstaff:pending_responsible(full_name)')
+        .eq('org_id', window.__gdpOrgId).not('pending_responsible', 'is', null).is('responsible_id', null).limit(20000);
+      const g = {};
+      (all || []).forEach(r => { const k = (r.vehicles?.reg_number || '—') + '|' + (r.pstaff?.full_name || '—'); g[k] = (g[k] || 0) + 1; });
+      const ks = Object.keys(g).sort();
+      if (ks.length) allH = `<h3 style="margin:22px 16px 8px">Все загруженные, ждут подтверждения</h3>
+        <table class="data-table"><thead><tr><th>Автомобиль</th><th>Подтверждает</th><th>Записей</th></tr></thead><tbody>
+        ${ks.map(k => { const [a, b] = k.split('|'); return `<tr><td>${esc(a)}</td><td>${esc(b)}</td><td>${g[k]}</td></tr>`; }).join('')}</tbody></table>`;
+    }
+    window.setScreen('tk-confirm', `
+      <div class="screen-header"><button class="btn-back" onclick="openTlogList()">← Ф-ТК-01</button><h2>Подтверждение записей</h2></div>
+      ${total ? `
+      <p style="padding:0 16px">Записи журнала Ф-ТК-01, загруженные из файлов и записанные на вас. Пока вы их не подтвердите, вашей подписи у них нет.</p>
+      <table class="data-table"><thead><tr><th>Автомобиль</th><th>Период</th><th>Записей</th><th>Отклонения</th></tr></thead><tbody>
+      ${Object.entries(by).map(([k, o]) => `<tr><td>${esc(k)}</td><td>${fmtDate(o.d1)} — ${fmtDate(o.d2)}</td><td>${o.n}</td><td>${o.bad ? '🔴 ' + o.bad : '—'}</td></tr>`).join('')}</tbody></table>
+      <label style="display:flex;gap:10px;margin:16px;align-items:flex-start"><input type="checkbox" id="tkc-ok" style="margin-top:4px">
+        <span>Я проверил эти записи по первоисточнику, они верны, и подтверждаю их своей подписью. Дата подтверждения: <b>${fmtDate(td)}</b> (сегодня, задним числом не меняется).</span></label>
+      <div style="padding:0 16px"><button class="btn-primary" id="tkc-btn" onclick="doTkConfirm()">Подтвердить ${total} записей</button>
+      <div id="tkc-msg" style="margin-top:10px"></div></div>` : '<p style="padding:0 16px">Нет записей, ожидающих вашего подтверждения.</p>'}
+      ${allH}`);
+  } catch (e) { showError('Ошибка: ' + e.message); }
+}
+
+async function doTkConfirm() {
+  const ok = document.getElementById('tkc-ok'), msg = document.getElementById('tkc-msg'), btn = document.getElementById('tkc-btn');
+  if (!ok || !ok.checked) { msg.style.color = '#c0392b'; msg.textContent = 'Поставьте галочку: вы проверили записи.'; return; }
+  if (!window.__gdpSignaturePath && !(await (window.gdpSignatures([window.__gdpStaffId]).then(m => m[window.__gdpStaffId]).catch(() => null)))) {
+    msg.style.color = '#c0392b'; msg.textContent = 'Сначала нарисуйте и сохраните свою подпись (раздел подписи в меню).'; return;
+  }
+  btn.disabled = true; btn.textContent = 'Подтверждаю…';
+  try {
+    const { data, error } = await window.sb.from('transport_logs')
+      .update({ responsible_id: window.__gdpStaffId, pending_responsible: null, confirmed_at: new Date().toISOString() })
+      .eq('pending_responsible', window.__gdpStaffId).is('responsible_id', null).select('id');
+    if (error) throw error;
+    msg.style.color = '#1e8e3e'; msg.textContent = '✓ Подтверждено записей: ' + (data || []).length;
+    setTimeout(() => openTlogList(), 1200);
+  } catch (e) { msg.style.color = '#c0392b'; msg.textContent = 'Не удалось: ' + e.message; btn.disabled = false; btn.textContent = 'Подтвердить'; }
+}
+
 async function vehTempAdd(vid, input) {
   const files = [...input.files]; if (!files.length) return;
   const a = document.getElementById('vt-from').value, b = document.getElementById('vt-to').value;
@@ -5807,6 +6006,9 @@ function getTransportScreensHtml() {
       </button>
       <button class="btn-secondary" onclick="openTlogList()" style="flex:1;font-size:13px;min-width:140px">
         📋 Все рейсы
+      </button>
+      <button class="btn-secondary" onclick="goTkImport()" style="flex:1;font-size:13px;min-width:140px">
+        ⬆ Загрузить журнал (Word)
       </button>
     </div>
   </div>
