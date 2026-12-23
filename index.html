@@ -17508,10 +17508,40 @@ function openModule(key) {
 /* ════════════════════════════════════════════════════
    УТИЛИТЫ НАВИГАЦИИ
 ════════════════════════════════════════════════════ */
+/* История переходов: «Назад» возвращает на тот экран, с которого пришли, а не по заранее заданной цепочке */
+window.__navHist = [];
+let __navSilent = false;
+function __navTrack(id) {
+  if (__navSilent) return;
+  const h = window.__navHist;
+  if (id === 'home') h.length = 0;                       // главная — начало пути
+  const i = h.lastIndexOf(id);
+  if (i >= 0) h.length = i;                              // вернулись на уже открытый экран — всё после него забываем
+  h.push(id);
+  const tg = window.Telegram?.WebApp;
+  if (tg?.BackButton) { try { h.length > 1 ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) {} }
+}
+window.gdpGoBack = function () {
+  const h = window.__navHist;
+  while (h.length > 1) {
+    h.pop();
+    const prev = h[h.length - 1];
+    if (document.getElementById(prev)) { __navSilent = true; try { show(prev); } finally { __navSilent = false; } __navTrack(prev); return true; }
+  }
+  return false;
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.btn-back, .back-btn');
+  if (!b) return;
+  if (window.gdpGoBack()) { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+try { window.Telegram?.WebApp?.BackButton?.onClick(() => { if (!window.gdpGoBack()) navTo('home'); }); } catch (e) {}
+
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   const el = document.getElementById(id);
   if (el) { el.classList.add('active'); window.scrollTo(0, 0); }
+  __navTrack(id);
 
   if (id === 'home') {
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
