@@ -4868,6 +4868,7 @@ function renderTlogList(logs) {
 
   const bar = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
       ${TK.pendingMine ? `<button class="btn-primary" style="font-size:13px" onclick="goTkConfirm()">✍️ Подтвердить записи (${TK.pendingMine})</button>` : ''}
+      <button class="btn-secondary" style="font-size:13px" onclick="gdpTkPrintForm(TK.filterVehicle)">🖨 Ф-ТК-01 на бланке</button>
       ${canAdminWarehouse() ? `<button class="btn-secondary" style="font-size:13px" onclick="goTkImport()">⬆ Загрузить журнал (Word)</button>` : ''}
       ${canAdminWarehouse() && !TK.pendingMine ? `<button class="btn-secondary" style="font-size:13px" onclick="goTkConfirm()">Ожидают подтверждения</button>` : ''}
     </div>`;
@@ -5599,6 +5600,10 @@ async function saveTlogForm() {
 /* ─────────────────────────── ПЕЧАТЬ Ф-ТК-01 ─────────────────────────── */
 
 function openTlogPrint() {
+  if (typeof window.gdpTkPrintForm === 'function') {          // печать только на бланке Ф-ТК-01
+    const l = TK.currentLog || {};
+    return window.gdpTkPrintForm(l.vehicle_id || TK.filterVehicle || null, l.trip_date || null);
+  }
   showScreen('tlog-print');
   const bodyEl = document.getElementById('tlog-print-body');
   if (bodyEl) {
@@ -6009,6 +6014,9 @@ function getTransportScreensHtml() {
       </button>
       <button class="btn-secondary" onclick="goTkImport()" style="flex:1;font-size:13px;min-width:140px">
         ⬆ Загрузить журнал (Word)
+      </button>
+      <button class="btn-secondary" onclick="gdpTkPrintForm()" style="flex:1;font-size:13px;min-width:140px">
+        🖨 Ф-ТК-01 на бланке
       </button>
     </div>
   </div>
@@ -16739,6 +16747,158 @@ body.gdp-arrive #home .bento{animation-delay:.08s}body.gdp-arrive #home .h-sec,b
       msg.textContent = 'Не получилось: ' + e.message; btn.disabled = false; btn.textContent = 'Сформировать';
     }
   };
+
+  // ---------- Ф-ТК-01: журнал температуры логгера внутри транспорта (ваш бланк) ----------
+  const TK01 = {
+    blank: 'orig/forms/F-TK-01.pdf',
+    cols: [65.5, 128.5, 206.9, 333.1, 446.5, 560.8],           // Дата | Время | Т° при отгрузке | Отклонение | Проверено кем
+    rows: [[152.5,168.3],[168.3,184.1],[184.1,200.4],[200.4,215.7],[215.7,231.5],[231.5,247.8],[247.8,263.1],[263.1,278.9],[278.9,295.2],[295.2,310.5],[310.5,326.3],[326.3,342.6],[342.6,357.9],[357.9,373.7],[373.7,390.0],[390.0,405.3],[405.3,421.1],[421.1,437.4],[437.4,452.7],[452.7,468.5],[468.5,484.8],[484.8,500.1],[500.1,515.9],[515.9,532.2],[532.2,547.5],[547.5,563.3],[563.3,579.6],[579.6,594.9],[594.9,610.7],[610.7,627.0],[627.0,642.3],[642.3,658.1],[658.1,674.1],[674.1,689.9],[689.9,705.7],[705.7,721.5]],
+    perDate: 3,                                                // на бланке дата объединяет 3 строки
+    pageno: { cur: [511.0, 85.1, 518.4, 96.1], tot: [532.2, 85.1, 539.6, 96.1] },
+  };
+  async function buildTK01(veh, from, to) {
+    await load(PDFLIB); await load(FONTKIT);
+    const { PDFDocument, rgb } = window.PDFLib;
+    const recs = [];
+    for (let off = 0; ; off += 1000) {
+      const { data, error } = await sb.from('transport_logs')
+        .select('trip_date,trip_time,departure_temp,regimes,cargo_regime,deviation,deviation_reason,responsible_id,pending_responsible,logger_id,staff:responsible_id(full_name),pstaff:pending_responsible(full_name)')
+        .eq('org_id', ORGP()).eq('vehicle_id', veh.id).gte('trip_date', from).lte('trip_date', to)
+        .order('trip_date').order('trip_time').order('id').range(off, off + 999);
+      if (error) throw new Error(error.message);
+      recs.push(...(data || []));
+      if (!data || data.length < 1000) break;
+    }
+    // строки бланка: по одной на показание при отгрузке (рейс с двумя режимами — две строки)
+    const lines = [];
+    recs.forEach(l => {
+      const rows = Array.isArray(l.regimes) && l.regimes.length ? l.regimes : [{ regime: l.cargo_regime, departure_temp: l.departure_temp }];
+      rows.forEach(r => lines.push({ date: l.trip_date, time: String(l.trip_time || '').slice(0, 5), t: r.departure_temp,
+        regime: rows.length > 1 ? String(r.regime || '').replace(/°C/, '') : '',
+        dev: l.deviation ? (l.deviation_reason || 'Да') : 'Нет',
+        who: l.responsible_id ? (l.staff?.full_name || '') : '', sid: l.responsible_id, logger: r.logger_id || l.logger_id || '' }));
+    });
+    // группы бланка: дата + до 3 строк; больше 3 записей за день — дата повторяется в следующей группе
+    const groups = [];
+    let cur = null;
+    lines.forEach(x => {
+      if (!cur || cur.date !== x.date || cur.items.length >= TK01.perDate) { cur = { date: x.date, items: [] }; groups.push(cur); }
+      cur.items.push(x);
+    });
+    const perPage = TK01.rows.length / TK01.perDate, pages = Math.max(1, Math.ceil(groups.length / perPage));
+    const sigBytes = await window.gdpSignatures(lines.map(x => x.sid).filter(Boolean));
+    const blank = await PDFDocument.load(await blankBytes(TK01.blank));
+    const out = await PDFDocument.create();
+    out.registerFontkit(window.fontkit);
+    const font = await out.embedFont(b64(FONT_B64), { subset: true });
+    const sigImg = {};
+    for (const [id, bytes] of Object.entries(sigBytes)) if (bytes) sigImg[id] = await out.embedPng(bytes);
+    const C = TK01.cols, loggers = [...new Set(lines.map(x => x.logger).filter(Boolean))].join(', ') || (veh.loggers || []).filter(l => l.is_active).map(l => l.logger_code).join(', ');
+    const head = `ТС: ${[veh.model, veh.reg_number].filter(Boolean).join(' ')}${loggers ? ' · логгер ' + loggers : ''} · период ${ru(from)}–${ru(to)}`;
+    for (let p = 0; p < pages; p++) {
+      const [pg] = await out.copyPages(blank, [0]); out.addPage(pg);
+      const H = pg.getHeight();
+      for (const [k, v] of [['cur', p + 1], ['tot', pages]]) {
+        const [x0, t, x1, b] = TK01.pageno[k];
+        pg.drawRectangle({ x: x0, y: H - b, width: x1 - x0, height: b - t, color: rgb(1, 1, 1) });
+        cell(pg, font, String(v), x0 - 3, t, x1 + 3, b, H, 10);
+      }
+      // какой автомобиль: на бланке поля нет — строка над таблицей
+      pg.drawText(head, { x: C[0], y: H - 120, size: Math.min(9.5, 9.5 * (C[5] - C[0]) / Math.max(1, font.widthOfTextAtSize(head, 9.5))), font });
+      groups.slice(p * perPage, (p + 1) * perPage).forEach((g, i) => {
+        const base = i * TK01.perDate;
+        const [t1] = TK01.rows[base], [, b3] = TK01.rows[base + TK01.perDate - 1];
+        cell(pg, font, ru(g.date), C[0], t1, C[1], b3, H, 10);
+        g.items.forEach((x, j) => {
+          const [t, b] = TK01.rows[base + j];
+          cell(pg, font, x.time, C[1], t, C[2], b, H, 10);
+          cell(pg, font, x.t == null ? '' : num(x.t, ' °C') + (x.regime ? ` (${x.regime})` : ''), C[2], t, C[3], b, H, 10);
+          cell(pg, font, x.dev, C[3], t, C[4], b, H, x.dev === 'Нет' ? 10 : 8);
+          const nm = shortName(x.who), mid = C[4] + (C[5] - C[4]) * 0.56;
+          cell(pg, font, nm, C[4], t, x.sid && sigImg[x.sid] ? mid : C[5], b, H, 9);
+          const im = sigImg[x.sid];
+          if (im) {
+            const cw = C[5] - mid - 4, ch = b - t - 3, k = Math.min(cw / im.width, ch / im.height);
+            const w = im.width * k, h = im.height * k;
+            pg.drawImage(im, { x: mid + (C[5] - mid - w) / 2, y: H - b + (b - t - h) / 2, width: w, height: h });
+          }
+        });
+      });
+    }
+    return { pdf: await out.save(), n: lines.length, pending: recs.filter(l => !l.responsible_id).length };
+  }
+  window.gdpTkPrintForm = async function (vehicleId, date) {
+    const { data: veh } = await sb.from('vehicles').select('id,reg_number,model,loggers(logger_code,is_active)').eq('org_id', ORGP()).order('reg_number');
+    window.__tkpVeh = veh || [];
+    const now = new Date(), m = (date || dstr(now)).slice(0, 7);
+    setScreen('tk-print', `
+      <div class="screen-header">
+        <button class="btn-back" onclick="openTlogList()">← Ф-ТК-01</button>
+        <h2>🖨 Ф-ТК-01 на бланке</h2>
+      </div>
+      <form class="form-card" id="tkp-form" onsubmit="event.preventDefault();gdpTkPrintGo()">
+        <label>Автомобиль
+          <select name="veh" required>${(veh || []).map(v => `<option value="${v.id}" ${v.id === vehicleId ? 'selected' : ''}>${esc(v.reg_number)}${v.model ? ' · ' + esc(v.model) : ''}</option>`).join('')}</select>
+        </label>
+        <label>Период
+          <select name="ptype" onchange="gdpJpPeriod(this.value)">
+            <option value="month">Один месяц</option>
+            <option value="months">С месяца по месяц</option>
+            <option value="dates" ${date ? 'selected' : ''}>С числа по число</option>
+          </select>
+        </label>
+        <div id="jp-p-month"><label>Месяц<input type="month" name="month" value="${m}" /></label></div>
+        <div id="jp-p-months" hidden style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+          <label>С месяца<input type="month" name="m_from" value="${m}" /></label>
+          <label>По месяц<input type="month" name="m_to" value="${m}" /></label>
+        </div>
+        <div id="jp-p-dates" hidden style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+          <label>С числа<input type="date" name="d_from" value="${date || m + '-01'}" /></label>
+          <label>По число<input type="date" name="d_to" value="${date || dstr(now)}" /></label>
+        </div>
+        <div class="hint" style="font-size:12px;color:#5b6387">Журнал выйдет на вашем бланке Ф-ТК-01: на листе 12 дат по 3 строки, со штампом «КОПИЯ». Подпись стоит у подтверждённых записей. Период — не больше года.</div>
+        <div id="tkp-msg" style="font-size:13px;color:#c0392b"></div>
+        <button class="btn-primary" type="submit" id="tkp-btn">Сформировать</button>
+      </form>`);
+    window.gdpJpPeriod(date ? 'dates' : 'month');
+  };
+  window.gdpTkPrintGo = async function () {
+    const fd = new FormData(document.getElementById('tkp-form')), btn = document.getElementById('tkp-btn'), msg = document.getElementById('tkp-msg');
+    const veh = (window.__tkpVeh || []).find(v => v.id === fd.get('veh'));
+    if (!veh) { msg.textContent = 'Выберите автомобиль.'; return; }
+    const lastDay = ym => { const [yy, mm] = ym.split('-').map(Number); return dstr(new Date(yy, mm, 0)); };
+    const ptype = fd.get('ptype') || 'month';
+    let from, to;
+    if (ptype === 'months') { from = (fd.get('m_from') || '') + '-01'; to = fd.get('m_to') ? lastDay(fd.get('m_to')) : ''; }
+    else if (ptype === 'dates') { from = fd.get('d_from') || ''; to = fd.get('d_to') || ''; }
+    else { from = (fd.get('month') || '') + '-01'; to = fd.get('month') ? lastDay(fd.get('month')) : ''; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) { msg.textContent = 'Укажите период полностью.'; return; }
+    if (from > to) { msg.textContent = 'Начало периода позже конца — поменяйте даты местами.'; return; }
+    if ((new Date(to) - new Date(from)) / 864e5 > 366) { msg.textContent = 'Период больше года. Выберите не больше 12 месяцев.'; return; }
+    const label = ptype === 'month' ? `${from.slice(5, 7)}.${from.slice(0, 4)}` : `${ru(from)}–${ru(to)}`;
+    btn.disabled = true; btn.textContent = 'Формирую…'; msg.textContent = '';
+    try {
+      const r = await buildTK01(veh, from, to);
+      if (!r.n) { msg.textContent = 'За этот период по автомобилю записей нет.'; btn.disabled = false; btn.textContent = 'Сформировать'; return; }
+      btn.textContent = 'Ставлю «КОПИЯ»…';
+      const pdf = await window.gdpMakeCopy(r.pdf);
+      const path = `${ORGP()}/copies/journals/TK01-${Date.now().toString(36)}.pdf`;
+      const up = await sb.storage.from('gdp-docs').upload(path, new Blob([pdf], { type: 'application/pdf' }), { contentType: 'application/pdf' });
+      if (up.error) throw new Error(up.error.message);
+      const name = `Ф-ТК-01 ${veh.reg_number} ${label} (копия).pdf`;
+      const { data, error } = await sb.storage.from('gdp-docs').createSignedUrl(path, 600, { download: name });
+      if (error) throw new Error(error.message);
+      const tg = window.Telegram?.WebApp;
+      if (tg?.initData && tg.openLink) tg.openLink(data.signedUrl); else window.open(data.signedUrl, '_blank');
+      msg.style.color = '#1e8e3e';
+      msg.textContent = `Готово: ${r.n} строк.` + (r.pending ? ` ${r.pending} записей ещё не подтверждены — у них нет подписи.` : '');
+      btn.disabled = false; btn.textContent = 'Сформировать ещё';
+    } catch (e) {
+      msg.style.color = '#c0392b'; msg.textContent = 'Не получилось: ' + e.message; btn.disabled = false; btn.textContent = 'Сформировать';
+    }
+  };
+  window.gdpBuildTK01 = buildTK01;   // для проверки
+
   window.gdpBuildSD06 = buildSD06;   // для проверки
 })();
 
